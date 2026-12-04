@@ -26,9 +26,9 @@ def test_jobs_run_at_ist_times_on_weekdays():
     fire = jobs["preopen"].trigger.get_next_fire_time(None, start)
     assert (fire.date(), fire.hour, fire.minute) == (date(2025, 3, 17), 8, 30)  # Monday
     fire = jobs["daily"].trigger.get_next_fire_time(None, start)
-    assert (fire.date(), fire.hour, fire.minute) == (date(2025, 3, 14), 19, 0)
+    assert (fire.date(), fire.hour, fire.minute) == (date(2025, 3, 14), 16, 0)
     fire = jobs["daily-retry"].trigger.get_next_fire_time(None, start)
-    assert (fire.date(), fire.hour, fire.minute) == (date(2025, 3, 14), 21, 30)
+    assert (fire.date(), fire.hour, fire.minute) == (date(2025, 3, 14), 19, 0)
 
 
 def test_holidays_skip_and_weekly_after_the_last_session():
@@ -119,9 +119,9 @@ def test_catch_up_after_the_computer_was_off():
     assert catch_up(run, at(date(2026, 11, 13), 3, 25), lambda: date(2026, 11, 11)) == ["daily"]
     assert ran == [["daily", "--date", "2026-11-12"]]
 
-    # Monday's scan exists, and it is evening before the daily time: nothing to do.
+    # Monday's scan exists, and the market has closed but the daily time hasn't come.
     ran.clear()
-    assert catch_up(run, at(wed, 18, 0), lambda: date(2026, 10, 19)) == []
+    assert catch_up(run, at(wed, 15, 45), lambda: date(2026, 10, 19)) == []
 
     # Off on Friday evening, on Saturday: the daily run and the weekly one for Friday.
     ran.clear()

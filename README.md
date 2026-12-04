@@ -93,7 +93,7 @@ The steps below do the same by hand. With Jeron running, open a second terminal 
    ```sh
    docker compose exec backend python -m app.cli daily
    ```
-   You don't need to run this yourself: the `scheduler` service runs it at 19:00 IST on
+   You don't need to run this yourself: the `scheduler` service runs it at 16:00 IST on
    trading days (and the weekly summary after the week's last session), plus the
    pre-open check at 08:30 IST. Start Jeron once with `docker compose up -d`; every
    service restarts with Docker. For that to survive a reboot, turn on Docker Desktop's

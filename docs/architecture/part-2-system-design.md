@@ -50,8 +50,8 @@ and from forgetting the qualities that matter most.
 |---|---|---|
 | **Correctness** | No look-ahead; raw data never changed; every money value a `Decimal` | A backtest that cheats is worse than none: it gives false confidence with real money |
 | **Reproducibility** | Every backtest run records its code hash, settings hash and data fingerprint | So a result can be re-created and audited months later |
-| **Timeliness** | Daily job done by about 19:30 IST; pre-open check by 08:35 | Signals are useless after the open |
-| **Availability** | High during two short windows (08:30 and 19:00), low otherwise | A single-user tool doesn't need 99.99%; it needs the two jobs not to be missed. The watchdog and `catch_up` cover this |
+| **Timeliness** | Daily job done by about 16:30 IST (19:30 when NSE is late); pre-open check by 08:35 | Signals are useless after the open |
+| **Availability** | High during two short windows (08:30 and 16:00), low otherwise | A single-user tool doesn't need 99.99%; it needs the two jobs not to be missed. The watchdog and `catch_up` cover this |
 | **Performance** | Scan under 5 minutes (spec); a page under 1 second; a backtest in minutes | Measured 1 Nov 2026: scan 21.7 s for 3,004 stocks |
 | **Security** | Nothing reachable from the internet by default; two-factor login; token-protected API | It holds your positions and, later, a broker token |
 | **Recoverability** | A verified backup every night; a test restore every week | Losing years of journal and paper history can't be undone |
@@ -372,7 +372,7 @@ changed once.
 Each workflow answers: the trigger, who receives it, the APIs, the logic, the tables, the
 cache, what happens on failure, and the response.
 
-## 6.1 The daily job (19:00)
+## 6.1 The daily job (16:00)
 
 ```mermaid
 sequenceDiagram
@@ -400,12 +400,12 @@ sequenceDiagram
 
 | Question | Answer |
 |---|---|
-| Trigger | APScheduler at 19:00 IST on trading days (`app/scheduler.py`), or `catch_up` at start-up if missed |
+| Trigger | APScheduler at 16:00 IST on trading days (`app/scheduler.py`), or `catch_up` at start-up if missed |
 | Receives | `app/cli.py daily`, as its own process |
 | Logic | `pipeline.daily_update`, then `run_scan`, `run_daily_news`, `run_paper`, `run_alerts` |
 | Tables written | `daily_bars`, `corporate_actions`, `index_bars`, `security_status`, `deals`, `source_files`, `data_quality_reports`, `scan_runs`, `scan_results`, `news_labels`, `paper_days`, `paper_trades`, `signals`, `paper_events`, `alerts` |
 | Cache | None |
-| On failure | NSE late (404): recorded as not published; the 21:30 retry runs if there's no scan. Quality FAIL: scan blocked, you're told why. Process crash: the 19:45 watchdog alerts you. All writes are idempotent, so a re-run is safe |
+| On failure | NSE late (404): recorded as not published; the 19:00 retry runs if there's no scan. Quality FAIL: scan blocked, you're told why. Process crash: the 19:45 watchdog alerts you. All writes are idempotent, so a re-run is safe |
 | Output | Telegram messages; new rows the web app shows |
 
 ## 6.2 The pre-open check (08:30)

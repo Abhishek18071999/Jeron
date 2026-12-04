@@ -232,8 +232,8 @@ behaviour by adding a version, not by editing what a stored row meant.
     `get_settings()`. `app/auth.py` makes the web login's scrypt hash and TOTP secret
     (`auth-setup`). The news labeller records spend in `llm_usage` and stops at the
     monthly cap (decision 0012).
-  - `app/scheduler.py` APScheduler: `preopen` 08:30 IST, `daily` 19:00 IST on trading
-    days, `watchdog` 19:45 IST, `daily-retry` 21:30 IST (only when the session has no scan yet), `weekly` after
+  - `app/scheduler.py` APScheduler: `preopen` 08:30 IST, `daily` 16:00 IST on trading
+    days, `daily-retry` 19:00 IST, `watchdog` 19:45 IST (only when the session has no scan yet), `weekly` after
     the last session of the week; `catch_up` on start runs what was
     missed while the computer was off; every daily run names its session (`daily --date`,
     default the newest session whose market has closed), so a run that fires late after

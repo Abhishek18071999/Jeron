@@ -48,7 +48,7 @@ export const BASICS: Lesson[] = [
         ["9:15 to 15:30", "Normal trading: orders match continuously"],
         ["After 15:30", "Closing prices are final; NSE publishes the bhavcopy, the day's prices for every stock"],
       ] } },
-      { tip: "Jeron is built for this rhythm. It reads the bhavcopy in the evening (19:00), finds signals, and tells you exactly what limit order to place in the next morning's pre-open. You never need to watch the screen during the day." },
+      { tip: "Jeron is built for this rhythm. It reads the bhavcopy after the close (16:00), finds signals, and tells you exactly what limit order to place in the next morning's pre-open. You never need to watch the screen during the day." },
       { h: "Order types" },
       { list: [
         "**Market order**: buy now at whatever sellers ask. Fast, but you can pay more than you expected (see the order book above).",
