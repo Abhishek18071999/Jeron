@@ -16,7 +16,7 @@ export const PROCESS: Lesson[] = [
     ],
     blocks: [
       { p: "This lesson puts the whole course together into one real routine. Before using real money, do it on paper for a few weeks: follow the steps, write down what you would have done, and compare with Jeron's paper account." },
-      { h: "Evening, after 19:00: the signal" },
+      { h: "Evening, after 16:00: the signal" },
       { steps: [
         "Open **Today**. The morning briefing and market mood come first: attack, normal or defend.",
         "Read each new signal: the strategy, the stock, the entry zone, the stop, T1 and T2, and why it fired. Signals from strategies that haven't passed the seven checks are marked research only.",
@@ -70,7 +70,7 @@ export const PROCESS: Lesson[] = [
       { example: { title: "A month, compared", rows: [["Paper account (rules)", "+₹24,000 over 6 trades"], ["You", "+₹9,000: skipped 2 signals after a loss, sold one winner at +1R"], ["The two skipped signals", "+₹11,000 between them on paper"], ["The early sale", "₹4,000 left on the table"]], result: "₹15,000 of the gap came from two habits you can now see and fix." } },
       { h: "A simple routine" },
       { steps: [
-        "Evening (after 19:00): Today, the signals, plans for the ones you take.",
+        "Evening (after 16:00): Today, the signals, plans for the ones you take.",
         "Morning (before 9:07): the 08:30 check, orders, stops.",
         "Same day: record fills.",
         "Weekend: the weekly summary; one lesson for next week.",

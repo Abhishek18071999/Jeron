@@ -110,9 +110,9 @@ Standard Time.
 |---|---|---|
 | **08:30** | **Pre-open check.** For every position you hold: has the stop or target been hit, are results or an ex-date coming, is the data fresh? It also re-plans yesterday's live signals on your real account as "BUYS AT THE OPEN" and sends you a Telegram message. | `app/exits/job.py`, scheduled by `app/scheduler.py` |
 | 09:15 to 15:30 | The market is open. **Jeron does nothing.** It works on end-of-day data only. You place orders at your broker using the plan. | |
-| **19:00** | **The daily job.** (1) Download the day's official NSE price file (the *bhavcopy*) and corporate actions; (2) index closes, price bands and surveillance lists; (3) bulk and block deals; (4) the second-source price check; (5) the data-quality report; (6) **if quality passes**, the scan: about 3,000 stocks filtered to a universe of about 950 and scored; (7) news labels; (8) paper trading: every strategy replays the day and new orders become *signals*; (9) alerts on Telegram (email as backup). | `app/data/pipeline.py`, `app/scan/job.py`, `app/paper/job.py`, `app/alerts/job.py` |
+| **16:00** | **The daily job.** (1) Download the day's official NSE price file (the *bhavcopy*) and corporate actions; (2) index closes, price bands and surveillance lists; (3) bulk and block deals; (4) the second-source price check; (5) the data-quality report; (6) **if quality passes**, the scan: about 3,000 stocks filtered to a universe of about 950 and scored; (7) news labels; (8) paper trading: every strategy replays the day and new orders become *signals*; (9) alerts on Telegram (email as backup). | `app/data/pipeline.py`, `app/scan/job.py`, `app/paper/job.py`, `app/alerts/job.py` |
+| 19:00 | **Retry** the daily job, only if there is still no scan for the day (NSE is sometimes late, more often at 16:00; decision 0020). | `app/scheduler.py` |
 | **19:45** | **Watchdog.** If the daily summary didn't go out, it sends an alert ("Jeron didn't run"). This is a *dead-man's switch*: silence itself is treated as a failure. | `app/alerts/watchdog.py` |
-| 21:30 | **Retry** the daily job, only if there is still no scan for the day (NSE is sometimes late). | `app/scheduler.py` |
 | Weekend | **Weekly job.** Revalidate every strategy, retire any whose last 50 trades lost money, write the weekly summary, run the paper review. | `app/analytics/weekly.py`, `app/paper/optimize.py` |
 | Any time | **You** open the web app on laptop or phone: Today, Trade, Stocks, Portfolio, Journal, Research, Learn. | `web/` |
 
@@ -406,9 +406,9 @@ Two rules make this pipeline trustworthy:
 flowchart TB
     cron["APScheduler<br/>(scheduler container)"]
     cron -->|"08:30 trading days"| pre["preopen"]
-    cron -->|"19:00 trading days"| daily["daily"]
+    cron -->|"16:00 trading days"| daily["daily"]
     cron -->|"19:45"| wd["watchdog"]
-    cron -->|"21:30 if no scan"| retry["daily-retry"]
+    cron -->|"19:00 if no scan"| retry["daily-retry"]
     cron -->|"after last session<br/>of the week"| wk["weekly + paper-review<br/>+ proposal-validate"]
     cron -->|"every minute"| ap["autopilot"]
     ap --> setup["first-time setup:<br/>backfill, events, results,<br/>news backlog, backtests,<br/>paper"]
