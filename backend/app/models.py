@@ -145,6 +145,22 @@ class IndexMembership(Base):
     end_date: Mapped[date | None] = mapped_column(Date)
 
 
+class DeliveryDay(Base):
+    """NSE's delivery position for one stock and day: shares traded and of those,
+    delivered (docs/plans/delivery-v1.md). Raw share counts, never adjusted; rows are
+    added, never changed."""
+
+    __tablename__ = "delivery"
+
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"), primary_key=True)
+    trade_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    traded: Mapped[int] = mapped_column(BigInteger)
+    deliverable: Mapped[int] = mapped_column(BigInteger)
+
+
+Index("ix_delivery_trade_date", DeliveryDay.trade_date)
+
+
 class SourceFile(Base):
     """What happened when a source's data for one day was fetched.
 

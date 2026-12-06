@@ -125,6 +125,9 @@ class MarketInputs:
     sector_indices: Mapping[str, Mapping[date, float]] = field(default_factory=dict)
     # Every results filing per symbol, oldest published first; None = none loaded.
     fundamentals: Mapping[str, Sequence[Quarter]] | None = None
+    # delivery-v1: the delivered share of each day's volume (0-1) per symbol; None = the
+    # delivery position isn't loaded.
+    delivery: Mapping[str, Mapping[date, float]] | None = None
 
 
 @dataclass
@@ -228,6 +231,11 @@ class Market:
     # rank (quality, value, momentum, 52-week high, calm; 1 = best) among the universe.
     quality_rank: Array | None = None
     mf_rank: Array | None = None
+    # delivery-v1 (docs/plans/delivery-v1.md): the delivered share of the day's volume
+    # (0-1, NaN = not known) and the delivered volume's 20-session average over its
+    # 120-session average. None = the delivery position isn't loaded.
+    delivery_pct: Array | None = None
+    delivery_ratio: Array | None = None
 
     @property
     def traded(self) -> Array:
@@ -458,6 +466,7 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
     earnings_yield = earnings_yields(days, symbols, inputs.fundamentals, close / factor, close)
     value_rank = None if earnings_yield is None else value_ranks(earnings_yield, eligible)
     reactions = results_reactions(days, symbols, inputs.results, close, vol_ratio, nifty500)
+    delivery_pct = delivery_shares(days, symbols, inputs.delivery)
     measures = quality_measures(days, symbols, inputs.fundamentals)
     quality_rank = None if measures is None else quality_ranks(measures, eligible)
     sector_closes = [_index_series(days, inputs.sector_indices.get(n, {})) for n in SECTOR_INDICES]
@@ -523,6 +532,8 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
         value_rank=value_rank,
         results_growth=results_growth(days, symbols, inputs.fundamentals),
         quality_rank=quality_rank,
+        delivery_pct=delivery_pct,
+        delivery_ratio=None if delivery_pct is None else delivery_ratios(delivery_pct, volume),
         mf_rank=multifactor_ranks(
             eligible,
             mom_rank,
@@ -1284,3 +1295,61 @@ def multifactor_ranks(
     if cheapness is not None:
         parts.append(cheapness)
     return _rank_within(_mean_of_ranks(parts, required=(0, 1), at_least=2), universe)
+
+
+# delivery-v1 (docs/plans/delivery-v1.md): the delivered volume's recent average against
+# its longer average, each needing most of its sessions known.
+DELIVERY_SHORT = 20
+DELIVERY_LONG = 120
+DELIVERY_MIN_SHARE = 0.75
+
+
+def delivery_shares(
+    days: Sequence[date],
+    symbols: Sequence[str],
+    delivery: Mapping[str, Mapping[date, float]] | None,
+) -> Array | None:
+    """The delivered share of each stock's volume per day (0-1), NaN where NSE's file
+    has no row. None = no delivery position loaded."""
+    if delivery is None:
+        return None
+    index = {d: i for i, d in enumerate(days)}
+    out = np.full((len(symbols), len(days)), NAN)
+    for s, symbol in enumerate(symbols):
+        for d, share in delivery.get(symbol, {}).items():
+            t = index.get(d)
+            if t is not None and 0.0 <= share <= 1.0:
+                out[s, t] = share
+    return out
+
+
+def _trailing_mean(values: Array, n: int) -> Array:
+    """Mean of the defined values over the last `n` sessions including the day, NaN
+    unless at least `DELIVERY_MIN_SHARE` of them are defined."""
+    s_count, d_count = values.shape
+    out = np.full((s_count, d_count), NAN)
+    if d_count < n:
+        return out
+    defined = ~np.isnan(values)
+    total, count = np.zeros((s_count, d_count + 1)), np.zeros((s_count, d_count + 1))
+    np.cumsum(np.where(defined, values, 0.0), axis=1, out=total[:, 1:])
+    np.cumsum(defined, axis=1, out=count[:, 1:])
+    window_total = total[:, n:] - total[:, :-n]
+    window_count = count[:, n:] - count[:, :-n]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = window_total / window_count
+    out[:, n - 1 :] = np.where(window_count >= DELIVERY_MIN_SHARE * n, mean, NAN)
+    return out
+
+
+def delivery_ratios(delivery_pct: Array, volume: Array) -> Array:
+    """The delivered volume (share x the day's adjusted volume, so a split does not
+    distort it) averaged over the last `DELIVERY_SHORT` sessions, over its average over
+    the last `DELIVERY_LONG`. Only data up to each day. NaN when either is unknown or the
+    longer average is 0."""
+    delivered = delivery_pct * volume
+    short = _trailing_mean(delivered, DELIVERY_SHORT)
+    long = _trailing_mean(delivered, DELIVERY_LONG)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = short / long
+    return np.where(np.isfinite(ratio), ratio, NAN)

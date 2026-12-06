@@ -265,3 +265,22 @@ def test_the_results_seed_waits_for_the_price_history(session, tmp_path):
     assert autopilot.seed_results(session, folder) is True
     assert (folder / autopilot.SEED.name).exists()
     assert autopilot.seed_results(session, folder) is False  # once
+
+
+def test_the_delivery_history_is_backfilled_once_a_day_until_covered(session):
+    """delivery-v1: an install with prices but no delivery position downloads it."""
+    ran: list[list[str]] = []
+    store.save_bars(session, store.NSE_BARS, [_bar("AAA", date(2025, 3, 3), 100)])
+    session.add(ScanRun(trade_date=date(2025, 3, 3), score_version=SCORE_VERSION, status="ok"))
+    days = [date(2025, 3, 3), date(2025, 3, 4), date(2025, 3, 5)]
+    for day in days:
+        store.record_source_file(session, store.NSE_BARS, day, "ok")
+    session.commit()
+    assert _run(session, ran) == "delivery"
+    assert ran[-1] == ["lists", "--start", "2025-03-03"]
+    # Not again the same day, even if NSE refused some files.
+    assert _run(session, ran) != "delivery"
+    for day in days:
+        store.record_source_file(session, store.NSE_DELIVERY, day, "ok")
+    session.commit()
+    assert autopilot.delivery_gap(session) is None

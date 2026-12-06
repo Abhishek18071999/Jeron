@@ -84,6 +84,9 @@ class FakeArchive:
     def security_list(self, day, today):
         return None
 
+    def delivery(self, day, today):
+        return f"https://example.test/MTO_{day:%d%m%Y}.DAT", None
+
     def current_list(self, url, today):
         raise NotPublishedError(url)
 
@@ -309,6 +312,17 @@ def test_daily_update_stops_at_the_session_asked_for(session):
 class ListArchive(FakeArchive):
     """NSE's index, security and reference lists for the test days."""
 
+    def delivery(self, day, today):
+        url = f"https://example.test/MTO_{day:%d%m%Y}.DAT"
+        if day not in DAYS:
+            return url, None
+        mon = day.strftime("%b").upper()
+        return url, (
+            f"Trade Date <{day:%d}-{mon}-{day:%Y}>,Settlement Type <N>\n"
+            "Record Type,Sr No,Name of Security,Type,Quantity Traded,Deliverable,%\n"
+            "20,1,RELIANCE,EQ,1000000,400000,40.00\n20,2,UNKNOWNCO,EQ,10,5,50.00\n"
+        ).encode()
+
     def index_closes(self, day, today):
         if day not in DAYS:
             return None
@@ -341,7 +355,17 @@ def test_index_closes_security_lists_and_reference_lists(session):
     archive = ListArchive()
     pipeline.ingest_range(session, archive, TradingCalendar.default(), DAYS[0], DAYS[-1], TODAY)
     failed = pipeline.ingest_lists_range(session, archive, DAYS[0], DAYS[-1], TODAY)
-    assert failed == {store.NSE_INDICES: [], store.NSE_SEC_LIST: [DAYS[1]]}
+    assert failed == {
+        store.NSE_INDICES: [],
+        store.NSE_SEC_LIST: [DAYS[1]],
+        store.NSE_DELIVERY: [],
+    }
+    # Delivery for the stocks Jeron knows; a symbol it has no prices for is skipped.
+    ids = store.existing_ids(session, ["RELIANCE"])
+    delivered = store.delivery_between(session, list(ids.values()), None, None)
+    assert delivered[ids["RELIANCE"]][DAYS[-1]] == 0.4
+    assert len(store.symbol_delivery(session, "RELIANCE", 100)) == len(DAYS)
+    assert store.existing_ids(session, ["UNKNOWNCO"]) == {}
     closes = store.index_closes(session, "Nifty 500", DAYS[0], DAYS[-1])
     assert closes[DAYS[-1]] == Decimal(105)
     assert store.gsm_symbols(session, DAYS[-1]) == (DAYS[-1], {"JUMP"})

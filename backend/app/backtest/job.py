@@ -163,6 +163,8 @@ def load_inputs(
 
     stocks: list[StockData] = []
     statuses: dict[str, dict[date, SecurityStatusDay]] = {}
+    has_delivery = bool(store.ok_dates(session, store.NSE_DELIVERY, start=first, end=last))
+    delivered: dict[str, dict[date, float]] = {}
     for chunk_start in range(0, len(groups), _CHUNK):
         chunk = groups[chunk_start : chunk_start + _CHUNK]
         owners: dict[int, list[tuple[str, date]]] = defaultdict(list)
@@ -235,6 +237,16 @@ def load_inputs(
                 statuses.setdefault(symbol, {})[d] = SecurityStatusDay(
                     None if band is None else float(band), gsm is not None
                 )
+        if has_delivery:
+            for id_, by_day in store.delivery_between(session, ids, first, last).items():
+                for symbol, until in owners[id_]:
+                    target = delivered.setdefault(symbol, {})
+                    for d, share in by_day.items():
+                        if id_ != own_id[symbol] and d >= until:
+                            continue
+                        if d in target and id_ != own_id[symbol]:
+                            continue
+                        target[d] = share
         for g in chunk:
             rows = [rows_by[g.symbol][d] for d in sorted(rows_by[g.symbol])]
             stock = _stock(g.symbol, rows, actions.get(g.symbol, []), sectors.get(g.symbol))
@@ -291,6 +303,7 @@ def load_inputs(
             if fund_job.results_loaded(session)
             else None
         ),
+        delivery=delivered if has_delivery else None,
     )
 
 

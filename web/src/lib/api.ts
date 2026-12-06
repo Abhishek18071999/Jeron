@@ -1305,6 +1305,15 @@ export type InsiderRow = {
 
 export type DataCoverage = { first: string | null; last: string | null; days: number; sessions: number | null };
 
+// delivery-v1: GET /stocks/{symbol}/delivery (percent of each day's volume delivered).
+export type StockDelivery = {
+  latest_day: string | null;
+  latest_pct: number | null;
+  avg20_pct: number | null;
+  avg120_pct: number | null;
+  days: { day: string; pct: number }[];
+};
+
 export type StockDeals = {
   symbol: string;
   since: string;
