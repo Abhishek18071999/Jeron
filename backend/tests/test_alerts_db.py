@@ -414,17 +414,17 @@ def test_late_data_is_told_once(empty_session):
 
     calendar = TradingCalendar.default()
     channel = FakeChannel()
-    friday = datetime(2026, 10, 23, 19, 5, tzinfo=IST)
+    friday = datetime(2026, 10, 23, 16, 5, tzinfo=IST)
     settings = Settings(telegram_bot_token="t", telegram_chat_id="1")
     assert data_late(empty_session, calendar, now=friday, settings=settings, channels=[channel])
     ((subject, text),) = channel.sent
     assert "Fri 23 Oct 2026 has not arrived" in text
     assert "No prices are loaded yet." in text
-    assert "tries again at 21:30 IST" in text
+    assert "tries again at 19:00 IST" in text
     late = empty_session.scalar(select(Alert).where(Alert.key == "late:2026-10-23"))
     assert late is not None and late.kind == "late" and late.status == "sent"
-    # The 21:30 retry still finds nothing: no second message.
-    retry = datetime(2026, 10, 23, 21, 35, tzinfo=IST)
+    # The 19:00 retry still finds nothing: no second message.
+    retry = datetime(2026, 10, 23, 19, 5, tzinfo=IST)
     assert data_late(empty_session, calendar, now=retry, settings=settings, channels=[channel])
     assert len(channel.sent) == 1
 

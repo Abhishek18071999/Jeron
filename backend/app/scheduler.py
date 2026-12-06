@@ -1,11 +1,12 @@
 """Runs Jeron's jobs on time (spec section 10), so nothing has to be started by hand:
 
 - 08:30 IST on trading days: `preopen` (pre-open check of open positions);
-- 19:00 IST on weekdays: `daily` (data, quality, scan, news, paper, alerts), then
+- 16:00 IST on weekdays: `daily` (data, quality, scan, news, paper, alerts), then
   `weekly` (summary and revalidation) after the last session of the week, with the
   paper review's proposals and their checks (`end_of_week`);
-- 21:30 IST on weekdays: `daily` again, only if the day's data had not arrived at 19:00
-  (NSE publishes late some days; the first run told me so, `app/alerts/late.py`);
+- 19:00 IST on weekdays: `daily` again, only if the day's data had not arrived at 16:00
+  (NSE publishes late some days; the first run told me so, `app/alerts/late.py`;
+  decision 0020);
 - 19:45 IST on trading days: the dead-man's switch (`app/alerts/watchdog.py`), one alert
   if the daily summary hasn't gone out;
 - every few minutes: the autopilot (app/autopilot.py), which sets up a new install and
@@ -95,10 +96,10 @@ def daily_job(
     latest_scan: Callable[[], date | None] = lambda: _latest_scan(),
 ) -> int | None:
     """The daily run for the newest session whose daily time has passed. A run that
-    fires late (the computer slept through 19:00 and woke before the grace ran out) is
+    fires late (the computer slept through 16:00 and woke before the grace ran out) is
     for the evening it missed, not for the day it wakes on: that day hasn't traded yet.
     Nothing when that session is already scanned (a holiday evening), except the
-    weekly job on the week's last session when the scan was run by hand before 19:00."""
+    weekly job on the week's last session when the scan was run by hand before 16:00."""
     calendar = TradingCalendar.default()
     at = now().astimezone(IST)
     day = due_session(calendar, at, time(*_hm(get_settings().schedule_daily)))

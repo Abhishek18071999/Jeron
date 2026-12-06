@@ -88,9 +88,9 @@ class Settings(BaseSettings):
     web_url: str = "http://localhost:3000"
     # When the scheduler runs the jobs (HH:MM, IST, weekdays that trade).
     schedule_preopen: str = "08:30"
-    schedule_daily: str = "19:00"
+    schedule_daily: str = "16:00"
     # The daily run again, only if the day's data had not arrived at the first try.
-    schedule_daily_retry: str = "21:30"
+    schedule_daily_retry: str = "19:00"
     # The dead-man's switch (app/alerts/watchdog.py): by this time the daily summary
     # must have gone out, or one alert says it didn't.
     schedule_watchdog: str = "19:45"
