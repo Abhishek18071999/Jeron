@@ -837,6 +837,129 @@ VALUE_TREND = Strategy(
     registered_on=date(2026, 11, 11),
 )
 
+
+# fundamentals-in-strategies-v1 (docs/plans/fundamentals-in-strategies-v1.md): the two
+# strongest price families with the quarterly results added, one change each.
+MOMENTUM_QUALITY_MIN_FUND = 60.0
+
+
+def _momentum_quality_condition(m: Market, p: Params) -> Array:
+    fund = np.nan_to_num(_fund_score(m), nan=-1.0)  # unknown never buys
+    return np.asarray(_momentum_condition(m, p) & (fund >= p["min_fund"]), dtype=bool)
+
+
+MOMENTUM_QUALITY = Strategy(
+    key="momentum-quality",
+    version="momentum-quality-v1",
+    name="Momentum leaders with strong results (invest)",
+    tier=Tier.INVEST,
+    summary="Each month, own the momentum leaders whose latest results score well (fund-v1).",
+    grid_axes={"min_rank": (0.9,), "min_fund": (MOMENTUM_QUALITY_MIN_FUND,), "stop_atr": (4.0,)},
+    default={"min_rank": 0.9, "min_fund": MOMENTUM_QUALITY_MIN_FUND, "stop_atr": 4.0},
+    describe=lambda p: [
+        "Enter at the close of the first session of a month when the stock's momentum "
+        f"rank is in the top {100 - 100 * p['min_rank']:g}% of the universe (momentum-v1) "
+        f"and its fundamental score (fund-v1, from the results filings published before "
+        f"that day) is at least {p['min_fund']:g}; an unknown score never buys. Price "
+        "momentum backed by results (Novy-Marx 2015; Chan, Jegadeesh and Lakonishok "
+        "1996). No trend or market-regime filter."
+    ],
+    condition=_momentum_quality_condition,
+    exit_condition=_momentum_exit,
+    exit_reason=f"left the momentum leaders (rank below {MOMENTUM_EXIT_BELOW:g})",
+    exit_rule=(
+        "Sell at the next open after the first session of a month on which the stock's "
+        f"momentum rank is below {MOMENTUM_EXIT_BELOW:g} (out of the top quarter)."
+    ),
+    registered_on=date(2026, 12, 6),
+)
+
+
+def _results_growth(m: Market) -> Array:
+    if m.results_growth is None:
+        raise ValueError("this strategy needs the quarterly results (run fundamentals-import)")
+    return m.results_growth
+
+
+def _earnings_drift_condition(m: Market, p: Params) -> Array:
+    grew = np.nan_to_num(_results_growth(m), nan=0.0) == 1.0
+    return np.asarray(_results_drift_condition(m, p) & grew, dtype=bool)
+
+
+EARNINGS_DRIFT = Strategy(
+    key="earnings-drift",
+    version="earnings-drift-v1",
+    name="Drift after a strong results reaction backed by the numbers (positional)",
+    tier=Tier.POSITIONAL,
+    summary="results-drift-v1, only when the quarter's profit and revenue grew on a year ago.",
+    grid_axes={"min_jump": (0.05,), "stop_atr": (3.0,)},
+    default={"min_jump": 0.05, "stop_atr": 3.0},
+    describe=lambda p: [
+        "Enter at the close of the session after a results board meeting when the stock's "
+        "return from the close before the meeting session beats Nifty 500's by at least "
+        f"{100 * p['min_jump']:g}%, volume on the meeting session or the one after is at "
+        f"least {RESULTS_MIN_VOLUME_X:g}x the 20-day average (results-drift-v1), and the "
+        "filing NSE published for that quarter (before that session) shows net profit "
+        "above 0 and above the same quarter a year earlier, with revenue above it too. No "
+        "trend or regime filter."
+    ],
+    condition=_earnings_drift_condition,
+    registered_on=date(2026, 12, 6),
+)
+
+
+# multifactor-v1 (docs/plans/multifactor-v1.md): quality, value, momentum, nearness to the
+# 52-week high and calm in one rank, monthly, above the 200-day EMA.
+MULTIFACTOR_EXIT_BELOW = 0.7
+
+
+def _mf_rank(m: Market) -> Array:
+    if m.mf_rank is None:
+        raise ValueError("this strategy needs the quarterly results (run fundamentals-import)")
+    return m.mf_rank
+
+
+def _multifactor_condition(m: Market, p: Params) -> Array:
+    rank = np.nan_to_num(_mf_rank(m), nan=-1.0)
+    return np.asarray(
+        (rank >= p["min_rank"]) & (m.close > m.ema200) & rebalance_days(m), dtype=bool
+    )
+
+
+def _multifactor_exit(m: Market, p: Params) -> Array:
+    # An unknown rank (left the universe, results stale) is not an exit.
+    rank = np.nan_to_num(_mf_rank(m), nan=1.0)
+    return np.asarray((rank < MULTIFACTOR_EXIT_BELOW) & rebalance_days(m), dtype=bool)
+
+
+MULTIFACTOR = Strategy(
+    key="multifactor",
+    version="multifactor-v1",
+    name="Quality, value and momentum in one rank (invest)",
+    tier=Tier.INVEST,
+    summary="Each month, own the stocks that rank best on results quality, value, momentum, "
+    "nearness to the high and calm together.",
+    grid_axes={"min_rank": (0.9,), "stop_atr": (4.0,)},
+    default={"min_rank": 0.9, "stop_atr": 4.0},
+    describe=lambda p: [
+        "Enter at the close of the first session of a month when the stock's multi-factor "
+        f"rank is in the top {100 - 100 * p['min_rank']:g}% of the universe and the close "
+        "is above the 200-day EMA. The rank averages five percentile ranks: quality "
+        "(ROCE, or ROE for lenders; low debt/equity; operating cash flow against profit; "
+        "profit growth, from filings already published), value (earnings yield), 12-1 "
+        "momentum, nearness to the 52-week high and low volatility; momentum and quality "
+        "are required."
+    ],
+    condition=_multifactor_condition,
+    exit_condition=_multifactor_exit,
+    exit_reason=f"left the multi-factor leaders (rank below {MULTIFACTOR_EXIT_BELOW:g})",
+    exit_rule=(
+        "Sell at the next open after the first session of a month on which the stock's "
+        f"multi-factor rank is below {MULTIFACTOR_EXIT_BELOW:g} (out of the top 30%)."
+    ),
+    registered_on=date(2026, 12, 6),
+)
+
 STRATEGIES = {
     s.key: s
     for s in (
@@ -859,6 +982,9 @@ STRATEGIES = {
         HIGH52,
         RESIDUAL_MOMENTUM,
         VALUE_TREND,
+        MOMENTUM_QUALITY,
+        EARNINGS_DRIFT,
+        MULTIFACTOR,
     )
 }
 

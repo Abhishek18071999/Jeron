@@ -179,6 +179,9 @@ def test_every_strategy_runs_or_says_what_it_needs(session):
         "combined-book",
         "reversal",
         "value-trend",
+        "momentum-quality",
+        "earnings-drift",
+        "multifactor",
     }
     assert any("run the events job" in line for line in lines)
     assert any("fundamentals-import" in line for line in lines)

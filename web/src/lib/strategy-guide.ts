@@ -195,6 +195,38 @@ export const GUIDES: StrategyGuide[] = [
     exit: "Sold at the next open once its 5-session return ranks 0.5 or more in the universe (the fall made up).",
     lesson: "strategy-reversal",
   },
+  {
+    key: "momentum-quality",
+    name: "Momentum leaders with strong results",
+    section: "invest",
+    lookFor:
+      "On the first session of each month, a stock in the top 10% of the universe for momentum (as momentum-v1) whose fundamental score from its latest published results (fund-v1) is at least 60. A stock with no recent results never qualifies.",
+    works: "Markets where rising prices follow rising profits. The results check skips leaders whose rise has nothing behind it, which are the ones that tend to give it back first.",
+    watch: "The momentum rank on the first session of each month, and the next results: momentum without the results behind it is what this version avoids.",
+    exit: "Sold at the next open after the first session of a month on which its momentum rank is below 0.75.",
+    lesson: "strategy-momentum",
+  },
+  {
+    key: "earnings-drift",
+    name: "Drift after strong results, backed by the numbers",
+    section: "positional",
+    lookFor:
+      "The session after a results board meeting, when the stock beat Nifty 500 by at least 5% since the close before results on at least 2x its average volume, and the quarter's filing shows profit above zero and above the same quarter a year ago, with revenue up too.",
+    works: "Results seasons: a big price reaction the numbers agree with tends to keep drifting. A jump the numbers don't back is skipped.",
+    watch: "The stop sits near the pre-results price: if the whole reaction reverses, the idea was wrong.",
+    lesson: "strategy-results-drift",
+  },
+  {
+    key: "multifactor",
+    name: "Quality, value and momentum in one rank",
+    section: "invest",
+    lookFor:
+      "On the first session of each month, a stock above its 200-day EMA in the top 10% of the universe on one combined rank: quality from its published results (return on capital, low debt, cash flow backing the profit, profit growth), value (earnings yield), 12-1 momentum, nearness to the 52-week high and low volatility.",
+    works: "Most markets: a stock has to be good on several counts at once, so one factor's bad year (value in a momentum market, momentum in a sharp reversal) hurts less.",
+    watch: "Each new quarterly result changes the quality and value parts; a stock that slides below its 200-day EMA is not bought.",
+    exit: "Sold at the next open after the first session of a month on which its multi-factor rank is below 0.7.",
+    lesson: "strategy-quality-trend",
+  },
 ];
 
 const BY_KEY = new Map(GUIDES.map((g) => [g.key, g]));

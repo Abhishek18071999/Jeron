@@ -163,6 +163,39 @@ def reasons(m: Market, s: int, t: int, strategy: Strategy, params: Params) -> li
             f"Rose on its own, beyond what Nifty 500 explains: residual score "
             f"{_value(m.resmom_score, s, t):.1f} over the 12-1 window"
         )
+    elif (
+        strategy.key == "momentum-quality"
+        and m.mom_rank is not None
+        and m.mom_return is not None
+        and m.fund_score is not None
+    ):
+        out.append(
+            f"Momentum leader: rank {_value(m.mom_rank, s, t):.2f} in the universe "
+            f"(needs {params['min_rank']:g}), checked on the first session of the month"
+        )
+        out.append(f"Rose {_value(m.mom_return, s, t) * 100:.0f}% from a year ago to a month ago")
+        out.append(
+            f"Backed by results: fundamental score (fund-v1) {_value(m.fund_score, s, t):.1f} "
+            f"of 100 (needs {params['min_fund']:g})"
+        )
+    elif strategy.key == "multifactor" and m.mf_rank is not None:
+        out.append(
+            f"Multi-factor leader: rank {_value(m.mf_rank, s, t):.2f} in the universe "
+            f"(needs {params['min_rank']:g}), checked on the first session of the month"
+        )
+        if m.quality_rank is not None:
+            out.append(
+                f"Quality rank {_value(m.quality_rank, s, t):.2f} (return on capital, debt, "
+                "cash flow and profit growth from its published results)"
+            )
+        if m.mom_rank is not None:
+            out.append(f"Momentum rank {_value(m.mom_rank, s, t):.2f}")
+    elif strategy.key == "earnings-drift" and m.results_reaction is not None:
+        out.append(
+            f"Beat Nifty 500 by {_value(m.results_reaction, s, t) * 100:.1f}% on its results "
+            f"(needs {params['min_jump'] * 100:g}%)"
+        )
+        out.append("The quarter's profit and revenue both grew on the same quarter a year earlier")
     elif strategy.key == "reversal" and m.rev_rank is not None and m.rev_return is not None:
         out.append(
             f"Fell {-_value(m.rev_return, s, t) * 100:.1f}% in 5 sessions: rank "
