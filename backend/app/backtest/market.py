@@ -27,6 +27,7 @@ from app.fundamentals.score import (
     known_quarters,
     pe_ratio,
     score_with_history,
+    units_mismatch,
 )
 from app.news.labels import SCORE_HORIZON_HALF_LIVES, SCORE_SCALE, SCORE_WEIGHTS, DatedLabel
 from app.scan.score import MAX_POINTS
@@ -216,6 +217,10 @@ class Market:
     earnings_yield: Array | None = None
     value_rank: Array | None = None
     resmom_rank: Array | None = None
+    # fundamentals-in-strategies-v1 (docs/plans/fundamentals-in-strategies-v1.md): in the
+    # sessions just after a filing is published, 1.0 when its quarter grew profit and
+    # revenue on the same quarter a year earlier, 0.0 when not, NaN otherwise.
+    results_growth: Array | None = None
 
     @property
     def traded(self) -> Array:
@@ -507,6 +512,7 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
         fund_score=fund_scores(days, symbols, inputs.fundamentals, close / factor),
         earnings_yield=earnings_yield,
         value_rank=value_rank,
+        results_growth=results_growth(days, symbols, inputs.fundamentals),
     )
 
 
@@ -1065,3 +1071,70 @@ def value_ranks(earnings_yield: Array, universe: Array) -> Array:
         if len(members):
             rank[members, t] = percentile_ranks(-earnings_yield[members, t])
     return rank
+
+
+# fundamentals-in-strategies-v1: a filing counts as this season's results for this many
+# calendar days after it is published, and the year-earlier quarter ended 350 to 380 days
+# before the newest one.
+RESULTS_FRESH_DAYS = 10
+_YEAR_BEFORE = (350, 380)
+
+
+def year_on_year_growth(quarters: Sequence[Quarter]) -> float | None:
+    """1.0 when the newest of `quarters` (as `known_quarters` gives them) had net profit
+    above 0 and above the same quarter a year earlier, and revenue above it too; 0.0
+    when that quarter is known and the test fails; None when it can't be judged."""
+    if not quarters:
+        return None
+    newest = quarters[-1]
+    earlier = [
+        q
+        for q in quarters[:-1]
+        if _YEAR_BEFORE[0] <= (newest.period_end - q.period_end).days <= _YEAR_BEFORE[1]
+    ]
+    if not earlier:
+        return None
+    before = earlier[-1]
+    values = (newest.net_profit, before.net_profit, newest.revenue, before.revenue)
+    if any(v is None for v in values) or units_mismatch(newest) or units_mismatch(before):
+        return None
+    profit, profit_before, sales, sales_before = (float(v) for v in values)  # type: ignore[arg-type]
+    return float(profit > 0 and profit > profit_before and sales > sales_before)
+
+
+def results_growth(
+    days: Sequence[date],
+    symbols: Sequence[str],
+    fundamentals: Mapping[str, Sequence[Quarter]] | None,
+) -> Array | None:
+    """`year_on_year_growth` of the newest quarter known, point in time like `fund_scores`:
+    a filing published on day `d` is used from the first session after `d`, and only on
+    sessions up to `RESULTS_FRESH_DAYS` calendar days after `d` (this season's results).
+    NaN elsewhere. None = no results loaded."""
+    if fundamentals is None:
+        return None
+    out = np.full((len(symbols), len(days)), NAN)
+    for s, symbol in enumerate(symbols):
+        rows = fundamentals.get(symbol)
+        if not rows:
+            continue
+        published = sorted({q.disseminated_at.date() for q in rows})
+        for k, filed in enumerate(published):
+            quarters = known_quarters(
+                rows, datetime.combine(filed + timedelta(days=1), time(0), _IST)
+            )
+            # Only a filing of the newest quarter is this season's results (not a late
+            # revision of an older one).
+            if not quarters or quarters[-1].disseminated_at.date() != filed:
+                continue
+            value = year_on_year_growth(quarters)
+            if value is None:
+                continue
+            first = bisect_right(days, filed)  # the next session
+            last = bisect_right(days, published[k + 1]) if k + 1 < len(published) else len(days)
+            fresh_until = filed + timedelta(days=RESULTS_FRESH_DAYS)
+            for t in range(first, last):
+                if days[t] > fresh_until:
+                    break
+                out[s, t] = value
+    return out
