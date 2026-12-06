@@ -167,6 +167,7 @@ def market_fingerprint(m: Market) -> str:
         m.resmom_rank,
         m.value_rank,
         m.results_growth,
+        m.mf_rank,
     ):
         if extra is not None:
             h.update(np.ascontiguousarray(np.nan_to_num(extra, nan=-1.0)).tobytes())

@@ -22,7 +22,7 @@ from app.backtest.strategies import STRATEGIES  # noqa: E402
 from app.backtest.walkforward import all_trial_sharpes, evaluate  # noqa: E402
 
 PAIRS = [("momentum", "momentum-quality"), ("results-drift", "earnings-drift")]
-OTHERS = ["fip-momentum", "value-trend", "quality-trend", "rs-pullback"]
+OTHERS = ["multifactor", "fip-momentum", "value-trend", "quality-trend", "rs-pullback"]
 out_dir = Path(__file__).resolve().parent.parent
 started = time.perf_counter()
 
@@ -34,7 +34,10 @@ if m.fund_score is not None:
     for year in sorted({d.year for d in m.days}):
         cols = [t for t, d in enumerate(m.days) if d.year == year]
         share = known[:, cols].sum() / max(m.universe[:, cols].sum(), 1)
-        print(f"  {year}: fund-v1 known for {100 * share:.0f}% of universe stock-days")
+        q = 0.0
+        if m.quality_rank is not None:
+            q = np.isfinite(m.quality_rank[:, cols]).sum() / max(m.universe[:, cols].sum(), 1)
+        print(f"  {year}: fund-v1 known for {100 * share:.0f}%, quality rank for {100 * q:.0f}%")
 
 keys = [k for pair in PAIRS for k in pair] + OTHERS
 results, curves = {}, {}

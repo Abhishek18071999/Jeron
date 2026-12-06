@@ -216,6 +216,17 @@ export const GUIDES: StrategyGuide[] = [
     watch: "The stop sits near the pre-results price: if the whole reaction reverses, the idea was wrong.",
     lesson: "strategy-results-drift",
   },
+  {
+    key: "multifactor",
+    name: "Quality, value and momentum in one rank",
+    section: "invest",
+    lookFor:
+      "On the first session of each month, a stock above its 200-day EMA in the top 10% of the universe on one combined rank: quality from its published results (return on capital, low debt, cash flow backing the profit, profit growth), value (earnings yield), 12-1 momentum, nearness to the 52-week high and low volatility.",
+    works: "Most markets: a stock has to be good on several counts at once, so one factor's bad year (value in a momentum market, momentum in a sharp reversal) hurts less.",
+    watch: "Each new quarterly result changes the quality and value parts; a stock that slides below its 200-day EMA is not bought.",
+    exit: "Sold at the next open after the first session of a month on which its multi-factor rank is below 0.7.",
+    lesson: "strategy-quality-trend",
+  },
 ];
 
 const BY_KEY = new Map(GUIDES.map((g) => [g.key, g]));

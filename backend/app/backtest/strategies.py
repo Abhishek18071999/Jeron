@@ -907,6 +907,59 @@ EARNINGS_DRIFT = Strategy(
     registered_on=date(2026, 12, 6),
 )
 
+
+# multifactor-v1 (docs/plans/multifactor-v1.md): quality, value, momentum, nearness to the
+# 52-week high and calm in one rank, monthly, above the 200-day EMA.
+MULTIFACTOR_EXIT_BELOW = 0.7
+
+
+def _mf_rank(m: Market) -> Array:
+    if m.mf_rank is None:
+        raise ValueError("this strategy needs the quarterly results (run fundamentals-import)")
+    return m.mf_rank
+
+
+def _multifactor_condition(m: Market, p: Params) -> Array:
+    rank = np.nan_to_num(_mf_rank(m), nan=-1.0)
+    return np.asarray(
+        (rank >= p["min_rank"]) & (m.close > m.ema200) & rebalance_days(m), dtype=bool
+    )
+
+
+def _multifactor_exit(m: Market, p: Params) -> Array:
+    # An unknown rank (left the universe, results stale) is not an exit.
+    rank = np.nan_to_num(_mf_rank(m), nan=1.0)
+    return np.asarray((rank < MULTIFACTOR_EXIT_BELOW) & rebalance_days(m), dtype=bool)
+
+
+MULTIFACTOR = Strategy(
+    key="multifactor",
+    version="multifactor-v1",
+    name="Quality, value and momentum in one rank (invest)",
+    tier=Tier.INVEST,
+    summary="Each month, own the stocks that rank best on results quality, value, momentum, "
+    "nearness to the high and calm together.",
+    grid_axes={"min_rank": (0.9,), "stop_atr": (4.0,)},
+    default={"min_rank": 0.9, "stop_atr": 4.0},
+    describe=lambda p: [
+        "Enter at the close of the first session of a month when the stock's multi-factor "
+        f"rank is in the top {100 - 100 * p['min_rank']:g}% of the universe and the close "
+        "is above the 200-day EMA. The rank averages five percentile ranks: quality "
+        "(ROCE, or ROE for lenders; low debt/equity; operating cash flow against profit; "
+        "profit growth, from filings already published), value (earnings yield), 12-1 "
+        "momentum, nearness to the 52-week high and low volatility; momentum and quality "
+        "are required."
+    ],
+    condition=_multifactor_condition,
+    exit_condition=_multifactor_exit,
+    exit_reason=f"left the multi-factor leaders (rank below {MULTIFACTOR_EXIT_BELOW:g})",
+    exit_rule=(
+        "Sell at the next open after the first session of a month on which the stock's "
+        f"multi-factor rank is below {MULTIFACTOR_EXIT_BELOW:g} (out of the top 30%)."
+    ),
+    registered_on=date(2026, 12, 6),
+)
+
 STRATEGIES = {
     s.key: s
     for s in (
@@ -931,6 +984,7 @@ STRATEGIES = {
         VALUE_TREND,
         MOMENTUM_QUALITY,
         EARNINGS_DRIFT,
+        MULTIFACTOR,
     )
 }
 

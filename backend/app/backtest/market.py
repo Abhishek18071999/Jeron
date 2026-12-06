@@ -21,12 +21,14 @@ import numpy as np
 from app import indicators as ind
 from app.backtest.features import NAN, Array, percentile_ranks, stock_features
 from app.data.events import ResultsDate, blackout_signal_days
+from app.fundamentals.health import health
 from app.fundamentals.score import (
     STALE_DAYS,
     Quarter,
     known_quarters,
     pe_ratio,
     score_with_history,
+    ttm,
     units_mismatch,
 )
 from app.news.labels import SCORE_HORIZON_HALF_LIVES, SCORE_SCALE, SCORE_WEIGHTS, DatedLabel
@@ -221,6 +223,11 @@ class Market:
     # sessions just after a filing is published, 1.0 when its quarter grew profit and
     # revenue on the same quarter a year earlier, 0.0 when not, NaN otherwise.
     results_growth: Array | None = None
+    # multifactor-v1 (docs/plans/multifactor-v1.md): the point-in-time quality rank
+    # (profitability, safety, cash conversion, growth; 1 = best) and the multi-factor
+    # rank (quality, value, momentum, 52-week high, calm; 1 = best) among the universe.
+    quality_rank: Array | None = None
+    mf_rank: Array | None = None
 
     @property
     def traded(self) -> Array:
@@ -451,6 +458,8 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
     earnings_yield = earnings_yields(days, symbols, inputs.fundamentals, close / factor, close)
     value_rank = None if earnings_yield is None else value_ranks(earnings_yield, eligible)
     reactions = results_reactions(days, symbols, inputs.results, close, vol_ratio, nifty500)
+    measures = quality_measures(days, symbols, inputs.fundamentals)
+    quality_rank = None if measures is None else quality_ranks(measures, eligible)
     sector_closes = [_index_series(days, inputs.sector_indices.get(n, {})) for n in SECTOR_INDICES]
     return Market(
         days=days,
@@ -513,6 +522,15 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
         earnings_yield=earnings_yield,
         value_rank=value_rank,
         results_growth=results_growth(days, symbols, inputs.fundamentals),
+        quality_rank=quality_rank,
+        mf_rank=multifactor_ranks(
+            eligible,
+            mom_rank,
+            quality_rank,
+            None if value_rank is None else 1.0 - value_rank,
+            high52_rank,
+            1.0 - vol_rank,
+        ),
     )
 
 
@@ -1138,3 +1156,131 @@ def results_growth(
                     break
                 out[s, t] = value
     return out
+
+
+# multifactor-v1 (docs/plans/multifactor-v1.md). Quality measures, clipped so a filing in
+# odd units can't dominate a rank.
+QUALITY_CLIP = (-1.0, 2.0)
+QUALITY_MEASURES = ("profitability", "safety", "cash_conversion", "growth")
+
+
+def _clip(value: float | None) -> float:
+    if value is None:
+        return NAN
+    return float(min(max(value, QUALITY_CLIP[0]), QUALITY_CLIP[1]))
+
+
+def quality_facts(quarters: Sequence[Quarter], as_of: date) -> tuple[float, float, float, float]:
+    """(profitability, safety, cash conversion, growth) from the quarters known on
+    `as_of`, NaN where a measure can't be had: ROCE (ROE for a bank or NBFC), minus
+    debt/equity, the latest financial year's operating cash flow over its profit, and
+    trailing profit growth on a year earlier. Banks and NBFCs have only profitability and
+    growth (borrowing is their business)."""
+    h = health(quarters, as_of, None)
+    financial = bool(quarters) and quarters[-1].financial
+    profitability = h.roe if financial else h.roce
+    safety = None if financial or h.debt_equity is None else -h.debt_equity
+    cash = None
+    if not financial and h.cash_flow:
+        year = h.cash_flow[0]
+        if year.profit and year.profit > 0 and (as_of - year.year_end).days <= 400:
+            cash = year.operating_cash_flow / year.profit
+    growth_ = None
+    if not any(units_mismatch(q) for q in quarters[-8:]):
+        now, before = ttm(quarters, "net_profit"), ttm(quarters, "net_profit", 4)
+        if now is not None and before is not None and before > 0:
+            growth_ = now / before - 1
+    return (
+        NAN if profitability is None else float(profitability),
+        _clip(safety),
+        _clip(cash),
+        _clip(growth_),
+    )
+
+
+def quality_measures(
+    days: Sequence[date],
+    symbols: Sequence[str],
+    fundamentals: Mapping[str, Sequence[Quarter]] | None,
+) -> Array | None:
+    """(measure, stocks, days) of `quality_facts`, point in time like `fund_scores`:
+    scored on each day a filing is published from the filings published up to that day,
+    used from the next session until the next filing, NaN once the newest quarter ended
+    more than `STALE_DAYS` ago. None = no results loaded."""
+    if fundamentals is None:
+        return None
+    out = np.full((len(QUALITY_MEASURES), len(symbols), len(days)), NAN)
+    for s, symbol in enumerate(symbols):
+        rows = fundamentals.get(symbol)
+        if not rows:
+            continue
+        published = sorted({q.disseminated_at.date() for q in rows})
+        for k, filed in enumerate(published):
+            quarters = known_quarters(
+                rows, datetime.combine(filed + timedelta(days=1), time(0), _IST)
+            )
+            first = bisect_right(days, filed)  # the next session
+            last = bisect_right(days, published[k + 1]) if k + 1 < len(published) else len(days)
+            if first >= last or not quarters:
+                continue
+            facts = quality_facts(quarters, filed)
+            if all(np.isnan(f) for f in facts):
+                continue
+            stale_from = quarters[-1].period_end + timedelta(days=STALE_DAYS + 1)
+            end = first
+            while end < last and days[end] < stale_from:
+                end += 1
+            for i, f in enumerate(facts):
+                out[i, s, first:end] = f
+    return out
+
+
+def _mean_of_ranks(ranks: Sequence[Array], required: Sequence[int], at_least: int) -> Array:
+    """Mean of the defined ranks per stock and day, NaN unless the `required` ranks are
+    defined and at least `at_least` in all."""
+    stack = np.stack(ranks)
+    defined = ~np.isnan(stack)
+    count = defined.sum(axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.where(defined, stack, 0.0).sum(axis=0) / count
+    ok = count >= at_least
+    for i in required:
+        ok &= defined[i]
+    return np.where(ok, mean, NAN)
+
+
+def _rank_within(values: Array, universe: Array) -> Array:
+    rank = np.full(values.shape, NAN)
+    for t in range(values.shape[1]):
+        members = np.flatnonzero(universe[:, t])
+        if len(members):
+            rank[members, t] = percentile_ranks(values[members, t])
+    return rank
+
+
+def quality_ranks(measures: Array, universe: Array) -> Array:
+    """The quality rank (1 = best): each measure ranked among the day's universe stocks
+    that have it, averaged (profitability and at least one other needed), and that
+    average ranked again. NaN outside the universe."""
+    ranks = [_rank_within(measures[i], universe) for i in range(len(QUALITY_MEASURES))]
+    return _rank_within(_mean_of_ranks(ranks, required=(0,), at_least=2), universe)
+
+
+def multifactor_ranks(
+    universe: Array,
+    momentum: Array,
+    quality: Array | None,
+    cheapness: Array | None,
+    high52: Array,
+    calm: Array,
+) -> Array | None:
+    """The multi-factor rank (1 = best): the mean of the stock's momentum, quality,
+    cheapness (1 - value rank), 52-week-high and calm (1 - volatility rank) ranks it has,
+    momentum and quality required, ranked among the day's universe. None without
+    results loaded."""
+    if quality is None:
+        return None
+    parts = [momentum, quality, high52, calm]
+    if cheapness is not None:
+        parts.append(cheapness)
+    return _rank_within(_mean_of_ranks(parts, required=(0, 1), at_least=2), universe)

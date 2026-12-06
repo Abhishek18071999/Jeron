@@ -178,6 +178,18 @@ def reasons(m: Market, s: int, t: int, strategy: Strategy, params: Params) -> li
             f"Backed by results: fundamental score (fund-v1) {_value(m.fund_score, s, t):.1f} "
             f"of 100 (needs {params['min_fund']:g})"
         )
+    elif strategy.key == "multifactor" and m.mf_rank is not None:
+        out.append(
+            f"Multi-factor leader: rank {_value(m.mf_rank, s, t):.2f} in the universe "
+            f"(needs {params['min_rank']:g}), checked on the first session of the month"
+        )
+        if m.quality_rank is not None:
+            out.append(
+                f"Quality rank {_value(m.quality_rank, s, t):.2f} (return on capital, debt, "
+                "cash flow and profit growth from its published results)"
+            )
+        if m.mom_rank is not None:
+            out.append(f"Momentum rank {_value(m.mom_rank, s, t):.2f}")
     elif strategy.key == "earnings-drift" and m.results_reaction is not None:
         out.append(
             f"Beat Nifty 500 by {_value(m.results_reaction, s, t) * 100:.1f}% on its results "
