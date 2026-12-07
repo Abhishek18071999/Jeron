@@ -178,6 +178,18 @@ def reasons(m: Market, s: int, t: int, strategy: Strategy, params: Params) -> li
             f"Backed by results: fundamental score (fund-v1) {_value(m.fund_score, s, t):.1f} "
             f"of 100 (needs {params['min_fund']:g})"
         )
+    elif strategy.key == "accumulation" and m.delivery_ratio is not None:
+        if m.prior_high_50 is not None:
+            out.append(
+                f"Closed at {_rs(raw)}, above the previous 10-week high of "
+                f"{_rs(_value(m.prior_high_50, s, t) / f)}"
+            )
+        out.append(
+            f"Delivered volume {_value(m.delivery_ratio, s, t):.1f}x its six-month average "
+            f"(needs {params['min_ratio']:g}x)"
+        )
+        if m.delivery_pct is not None:
+            out.append(f"{_value(m.delivery_pct, s, t) * 100:.0f}% of the day's volume delivered")
     elif strategy.key == "multifactor" and m.mf_rank is not None:
         out.append(
             f"Multi-factor leader: rank {_value(m.mf_rank, s, t):.2f} in the universe "

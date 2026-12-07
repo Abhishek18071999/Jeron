@@ -60,6 +60,9 @@ behaviour by adding a version, not by editing what a stored row meant.
     results blackout, event risk), `news.py` (company announcements from the `an` file),
     `deals.py` (bulk and block deals, insider trades; stock page information, not a signal,
     see `docs/decisions/0011`),
+    `delivery.py` (NSE's delivery position, MTO files or `sec_bhavdata_full`; stored in
+    `delivery` by `lists`/`daily`, backfilled once by the autopilot; `Market.delivery_ratio`,
+    the stock page's Delivery card; `docs/plans/delivery-v1.md`),
     `store.py` (database access), `pipeline.py` (jobs). Pure modules have no database
     imports; domain enums live in `app/enums.py` for that reason.
   - `app/indicators.py` indicators (pure functions, checked against TA-Lib in
@@ -95,6 +98,15 @@ behaviour by adding a version, not by editing what a stored row meant.
     `docs/backtests/value-trend-v1-report.md`; needs results kept current);
     `top-score-v1` (the Stocks section's 90+ tech-v1 stocks on the swing plan, one grid
     point, `docs/plans/paper-review-v1.md`),
+    `momentum-quality-v1` and `earnings-drift-v1` (momentum-v1 with fund-v1 >= 60;
+    results-drift-v1 with the quarter's profit and revenue up on a year ago,
+    `Market.results_growth`; `docs/plans/fundamentals-in-strategies-v1.md`),
+    `multifactor-v1` (invest: one rank of quality, value, momentum, 52-week high and calm;
+    quality is `Market.quality_rank` from ROCE/ROE, debt, cash flow and growth, point in
+    time; `docs/plans/multifactor-v1.md`), `accumulation-v1` (positional: a 10-week high
+    with delivered volume 1.5x its 6-month average; `docs/plans/delivery-v1.md`); all four
+    registered 2026-12-06, compared with their parents by
+    `docs/backtests/fundamentals-in-strategies-v1/scripts/compare.py` (read-only),
     `reversal-v1` (swing, short-term reversal of no-news losers on `Market.rev_rank`, one
     grid point, pre-registered in `docs/plans/reversal-v1.md`; the first family that
     buys weakness; post-review-v2's idea-first rule: a new family starts from a

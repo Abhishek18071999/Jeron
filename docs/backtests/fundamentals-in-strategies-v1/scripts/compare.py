@@ -1,4 +1,4 @@
-# fundamentals-in-strategies-v1 (docs/plans/fundamentals-in-strategies-v1.md): run the two
+# fundamentals-in-strategies-v1, multifactor-v1 and delivery-v1 (docs/plans/): run the
 # new versions and their parents on the same market, read-only (nothing is stored), and
 # write results.json beside this folder. From backend/, with the install's database:
 #   JERON_DATABASE_URL=postgresql+psycopg://jeron:jeron@localhost:5432/jeron \
@@ -18,10 +18,30 @@ sys.path.insert(0, ".")
 from app.backtest.job import load_inputs, missing_inputs  # noqa: E402
 from app.backtest.market import build_market  # noqa: E402
 from app.backtest.stats import daily_rate, daily_returns, deflated_sharpe  # noqa: E402
-from app.backtest.strategies import STRATEGIES  # noqa: E402
+from dataclasses import replace  # noqa: E402
+
+from app.backtest.market import Regime  # noqa: E402
+from app.backtest.strategies import ACCUMULATION, STRATEGIES, _uptrend  # noqa: E402
+
+# delivery-v1's comparison: accumulation-v1's rule without the delivery condition. Not a
+# strategy, never stored; counted as a trial below.
+BASELINE = replace(
+    ACCUMULATION,
+    key="accumulation-baseline",
+    version="accumulation-baseline",
+    name="10-week high in an uptrend, no delivery condition",
+    condition=lambda m, p: (m.close > m.prior_high_50)
+    & _uptrend(m)
+    & m.regime_is(Regime.BULL, Regime.SIDEWAYS),
+)
+ALL = {**STRATEGIES, BASELINE.key: BASELINE}
 from app.backtest.walkforward import all_trial_sharpes, evaluate  # noqa: E402
 
-PAIRS = [("momentum", "momentum-quality"), ("results-drift", "earnings-drift")]
+PAIRS = [
+    ("momentum", "momentum-quality"),
+    ("results-drift", "earnings-drift"),
+    ("accumulation-baseline", "accumulation"),
+]
 OTHERS = ["multifactor", "fip-momentum", "value-trend", "quality-trend", "rs-pullback"]
 out_dir = Path(__file__).resolve().parent.parent
 started = time.perf_counter()
@@ -42,7 +62,7 @@ if m.fund_score is not None:
 keys = [k for pair in PAIRS for k in pair] + OTHERS
 results, curves = {}, {}
 for key in keys:
-    strategy = STRATEGIES[key]
+    strategy = ALL[key]
     missing = missing_inputs(m, strategy)
     if missing:
         print(f"{key}: skipped, {missing}", flush=True)
@@ -96,7 +116,7 @@ results["_correlation"] = {
 }
 
 if "--no-dsr" not in sys.argv:
-    usable = [st for st in STRATEGIES.values() if not missing_inputs(m, st)]
+    usable = [st for st in ALL.values() if not missing_inputs(m, st)]
     trials = all_trial_sharpes(m, usable)
     print(f"deflated Sharpe against all {len(trials)} variants", flush=True)
     for key, (_, pre) in curves.items():

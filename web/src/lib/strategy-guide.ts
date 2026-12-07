@@ -227,6 +227,16 @@ export const GUIDES: StrategyGuide[] = [
     exit: "Sold at the next open after the first session of a month on which its multi-factor rank is below 0.7.",
     lesson: "strategy-quality-trend",
   },
+  {
+    key: "accumulation",
+    name: "10-week high with rising delivery",
+    section: "positional",
+    lookFor:
+      "A close above the highest high of the previous 50 sessions, in an uptrend (close above the 50-day EMA, 50-day above the 200-day), when the shares actually delivered over the last 20 sessions average at least 1.5x their six-month average. Not when the market regime is bear.",
+    works: "Breakouts backed by buyers who take the shares home tend to hold better than ones driven by same-day trading. Delivery data is Indian-specific and its evidence is weaker than momentum's.",
+    watch: "The day's delivered share on the stock page: a breakout on mostly intraday volume is what this version avoids.",
+    lesson: "strategy-rs-pullback",
+  },
 ];
 
 const BY_KEY = new Map(GUIDES.map((g) => [g.key, g]));

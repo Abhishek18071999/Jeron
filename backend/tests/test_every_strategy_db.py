@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from app.backtest.job import run_backtests
 from app.backtest.strategies import COMBINED, STRATEGIES
 from app.data import store
+from app.data.delivery import DeliveryRecord
 from app.data.events import BoardMeeting
 from app.main import app
 from app.models import BacktestRun, FinancialResult, PaperAccount, SignalRecord
@@ -74,8 +75,22 @@ def _results(session) -> None:
     session.commit()
 
 
+def _delivery(session) -> None:
+    """NSE's delivery position for every stock and day: delivered share rising over time."""
+    ids = store.existing_ids(session, [*SYMBOLS, "SPLITCO", "NEWNAME"])
+    for n, day in enumerate(DAYS):
+        records = [
+            DeliveryRecord(symbol, "EQ", 100_000, 20_000 + (n * 37 + k * 11) % 60_000)
+            for k, symbol in enumerate(ids)
+        ]
+        store.save_delivery(session, day, records)
+        store.record_source_file(session, store.NSE_DELIVERY, day, "ok", rows=len(records))
+    session.commit()
+
+
 def test_every_strategy_backtests_paper_trades_and_shows_in_its_section(session):
     _results(session)
+    _delivery(session)
     lines: list[str] = []
     runs = run_backtests(session, [*STRATEGIES, *COMBINED], log=lines.append)
     assert not [line for line in lines if ": skipped, " in line]
@@ -116,3 +131,14 @@ def test_every_strategy_backtests_paper_trades_and_shows_in_its_section(session)
         for c in mine:
             assert c["what"] and c["when"] and c["how_much"] and c["why"], c
             assert c["shares"] > 0 and float(c["stop"]) < float(c["entry_high"]), c
+
+
+def test_the_stock_page_shows_delivery(session):
+    _delivery(session)
+    symbol = SYMBOLS[0]
+    view = TestClient(app).get(f"/stocks/{symbol}/delivery").json()
+    assert view["latest_day"] == str(DAYS[-1])
+    assert 20 <= view["latest_pct"] <= 80
+    assert view["avg20_pct"] is not None and view["avg120_pct"] is not None
+    assert len(view["days"]) == 60
+    assert TestClient(app).get("/stocks/NOSUCH/delivery").json()["latest_day"] is None

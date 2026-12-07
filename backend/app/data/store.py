@@ -12,7 +12,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.data import deals, events, news, search
+from app.data import deals, delivery, events, news, search
 from app.data.crosscheck import Neighbours
 from app.data.nse_lists import (
     IndexClose,
@@ -31,6 +31,7 @@ from app.models import (
     CorporateAction,
     DailyBar,
     DataQualityReport,
+    DeliveryDay,
     IndexBar,
     IndexMembership,
     InsiderTradeRow,
@@ -46,6 +47,7 @@ NSE_ACTIONS = "nse"
 NSE_PR = "nse_pr"
 NSE_INDICES = "nse_indices"
 NSE_SEC_LIST = "nse_sec_list"
+NSE_DELIVERY = "nse_delivery"
 YAHOO = "yahoo"
 ASM_IMPORT = "asm_import"
 # A day whose bulk and block deals were collected from NSE's archive.
@@ -993,3 +995,59 @@ def held_drops(session: Session, day: date) -> dict[str, str]:
             reason += f" ({item['actions']}, which Jeron could not price)"
         out[item["symbol"]] = reason
     return out
+
+
+def save_delivery(session: Session, day: date, records: Sequence[delivery.DeliveryRecord]) -> int:
+    """Store a day's delivery position for the stocks Jeron knows (the bhavcopy made
+    their instruments); rows already stored are kept. Returns the rows read for known
+    stocks."""
+    ids = existing_ids(session, {r.symbol for r in records})
+    rows = [
+        {
+            "instrument_id": ids[r.symbol],
+            "trade_date": day,
+            "traded": r.traded,
+            "deliverable": r.deliverable,
+        }
+        for r in records
+        if r.symbol in ids
+    ]
+    for start in range(0, len(rows), _CHUNK):
+        session.execute(
+            pg_insert(DeliveryDay).values(rows[start : start + _CHUNK]).on_conflict_do_nothing()
+        )
+    return len(rows)
+
+
+def delivery_between(
+    session: Session, instrument_ids: Sequence[int], start: date | None, end: date | None
+) -> dict[int, dict[date, float]]:
+    """Delivered share of the volume (0-1) per instrument and day."""
+    out: dict[int, dict[date, float]] = {}
+    for chunk in range(0, len(instrument_ids), _CHUNK):
+        stmt = select(
+            DeliveryDay.instrument_id,
+            DeliveryDay.trade_date,
+            DeliveryDay.traded,
+            DeliveryDay.deliverable,
+        ).where(DeliveryDay.instrument_id.in_(instrument_ids[chunk : chunk + _CHUNK]))
+        if start:
+            stmt = stmt.where(DeliveryDay.trade_date >= start)
+        if end:
+            stmt = stmt.where(DeliveryDay.trade_date <= end)
+        for id_, day, traded, deliverable in session.execute(stmt):
+            if traded:
+                out.setdefault(id_, {})[day] = deliverable / traded
+    return out
+
+
+def symbol_delivery(session: Session, symbol: str, limit: int) -> list[tuple[date, int, int]]:
+    """(day, traded, deliverable) for one stock's newest `limit` days, oldest first."""
+    rows = session.execute(
+        select(DeliveryDay.trade_date, DeliveryDay.traded, DeliveryDay.deliverable)
+        .join(Instrument, Instrument.id == DeliveryDay.instrument_id)
+        .where(Instrument.symbol == symbol)
+        .order_by(DeliveryDay.trade_date.desc())
+        .limit(limit)
+    )
+    return sorted((d, int(t), int(v)) for d, t, v in rows)

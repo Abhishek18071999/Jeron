@@ -420,6 +420,18 @@ class NseArchive:
     def security_list(self, day: date, today: date) -> bytes | None:
         return self._get("sec_list", security_list_url(day), day, today)
 
+    def delivery(self, day: date, today: date) -> tuple[str, bytes | None]:
+        """The day's delivery position: the MTO file, else the full bhavcopy that also
+        carries it (`app.data.delivery`). Returns the URL used and the content."""
+        from app.data.delivery import full_bhavcopy_url, mto_url
+
+        url = mto_url(day)
+        content = self._get("delivery", url, day, today)
+        if content is None:
+            url = full_bhavcopy_url(day)
+            content = self._get("delivery", url, day, today)
+        return url, content
+
     def current_list(self, url: str, today: date) -> bytes:
         """Download an undated list (always fresh) and keep a dated copy."""
         content = self.fetcher.get(url)

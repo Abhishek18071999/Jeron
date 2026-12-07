@@ -3,7 +3,8 @@
 - `ingest_range`: NSE bhavcopy prices and NSE corporate actions, day by day.
 - `crosscheck_range`: the second source (Yahoo) for the liquid stocks.
 - `quality_range`: the daily data-quality report.
-- `ingest_lists_range`: NSE index closes and the security list (bands, GSM), per day.
+- `ingest_lists_range`: NSE index closes, the security list (bands, GSM) and the delivery
+  position (docs/plans/delivery-v1.md), per day.
 - `refresh_reference_lists`: Nifty 500 constituents, company names, symbol changes.
 - `collect_deals`: the day's bulk and block deals.
 - `daily_update`: all of these for the days since the last run.
@@ -29,6 +30,7 @@ from app.calendar.nse import TradingCalendar, UnknownCalendarYearError
 from app.data import store
 from app.data.crosscheck import CloseComparison, compare_closes, compare_share_actions
 from app.data.deals import BLOCK, BLOCK_URL, BULK, BULK_URL, DealFormatError, parse_deals
+from app.data.delivery import DeliveryFormatError, mto_url, parse_delivery
 from app.data.events import parse_pr_board_meetings
 from app.data.http import FetchError, NotPublishedError
 from app.data.news import parse_pr_announcements
@@ -429,12 +431,17 @@ def _ingest_list_day(
     day: date,
     today: date,
 ) -> str:
-    if source == store.NSE_INDICES:
-        url, download = index_closes_url(day), archive.index_closes
-    else:
-        url, download = security_list_url(day), archive.security_list
+    url = {
+        store.NSE_INDICES: index_closes_url(day),
+        store.NSE_SEC_LIST: security_list_url(day),
+    }.get(source, mto_url(day))
     try:
-        content = download(day, today)
+        if source == store.NSE_INDICES:
+            content = archive.index_closes(day, today)
+        elif source == store.NSE_DELIVERY:
+            url, content = archive.delivery(day, today)
+        else:
+            content = archive.security_list(day, today)
     except FetchError as exc:
         store.record_source_file(
             session, source, day, "not_fetched", url=url, details={"error": str(exc)}
@@ -448,9 +455,11 @@ def _ingest_list_day(
     try:
         if source == store.NSE_INDICES:
             rows = store.save_index_closes(session, parse_index_closes(content, day))
+        elif source == store.NSE_DELIVERY:
+            rows = store.save_delivery(session, day, parse_delivery(content, day))
         else:
             rows = store.save_security_status(session, day, parse_security_list(content))
-    except (ListFormatError, ValueError, KeyError) as exc:
+    except (ListFormatError, DeliveryFormatError, ValueError, KeyError) as exc:
         session.rollback()
         store.record_source_file(
             session, source, day, "not_fetched", url=url, details={"error": str(exc)}
@@ -474,9 +483,13 @@ def ingest_lists_range(
 ) -> dict[str, list[date]]:
     """Index closes and security lists for each day NSE traded (has a bhavcopy).
     Returns the days each source could not be downloaded."""
-    failed: dict[str, list[date]] = {store.NSE_INDICES: [], store.NSE_SEC_LIST: []}
+    failed: dict[str, list[date]] = {
+        store.NSE_INDICES: [],
+        store.NSE_SEC_LIST: [],
+        store.NSE_DELIVERY: [],
+    }
     days = store.ok_dates(session, store.NSE_BARS, start, end)
-    for source in (store.NSE_INDICES, store.NSE_SEC_LIST):
+    for source in (store.NSE_INDICES, store.NSE_SEC_LIST, store.NSE_DELIVERY):
         done = store.source_statuses(session, source, start, end)
         todo = [
             d

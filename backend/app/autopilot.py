@@ -49,6 +49,10 @@ from app.data.pipeline import ANNOUNCEMENTS_SOURCE
 from app.models import BacktestRun, DailyBar, PaperAccount, ScanRun, SourceFile
 from app.signals.build import IST
 
+# delivery-v1: the delivery history counts as loaded once it covers this share of the
+# price history's days.
+DELIVERY_COVERED = 0.9
+
 log = logging.getLogger("jeron.autopilot")
 
 SEED = Path(__file__).resolve().parent.parent / "seed" / "nse-results-2016-2026.zip"
@@ -368,7 +372,30 @@ def unrated(session: Session) -> list[str]:
 def _inputs_signature(session: Session) -> str:
     from app.fundamentals.job import results_loaded
 
-    return f"results={results_loaded(session)} meetings={store.board_meetings_loaded(session)}"
+    return (
+        f"results={results_loaded(session)} meetings={store.board_meetings_loaded(session)}"
+        f" delivery={delivery_gap(session) is None}"
+    )
+
+
+def delivery_gap(session: Session) -> date | None:
+    """The first price day to backfill NSE's delivery position from (delivery-v1), or
+    None when the delivery history covers most of the price history."""
+    count = func.count(SourceFile.trade_date)
+    prices, first = session.execute(
+        select(count, func.min(SourceFile.trade_date)).where(
+            SourceFile.source == store.NSE_BARS, SourceFile.status == "ok"
+        )
+    ).one()
+    tried = session.scalar(
+        select(count).where(
+            SourceFile.source == store.NSE_DELIVERY,
+            SourceFile.status.in_(("ok", "not_published")),
+        )
+    )
+    if not prices or (tried or 0) >= DELIVERY_COVERED * prices:
+        return None
+    return first
 
 
 def _results_loaded(session: Session) -> bool:
@@ -398,6 +425,14 @@ def next_step(session: Session, today: date, news_on: bool) -> Step | None:
             "news",
             f"Labelling the last {NEWS_BACKLOG_DAYS} days' announcements.",
             ["news-label", "--start", start.isoformat()],
+        )
+    delivery_from = delivery_gap(session)
+    if delivery_from is not None and state.get("delivery_backfill") != today.isoformat():
+        return Step(
+            "delivery",
+            "Downloading NSE's delivery position (shares delivered per stock and day) for "
+            f"the price history from {delivery_from}.",
+            ["lists", "--start", delivery_from.isoformat()],
         )
     if state.get("results_fetched") != today.isoformat() and _results_loaded(session):
         start = today - timedelta(days=RESULTS_LOOKBACK_DAYS)
@@ -432,6 +467,9 @@ def _finish(step: Step, session: Session, code: int, today: date) -> None:
         _update(announcements_checked_to=last)
     elif step.name == "news":
         _update(news_backlog=today.isoformat())
+    elif step.name == "delivery":
+        # Once a day: what NSE refused is tried again tomorrow.
+        _update(delivery_backfill=today.isoformat())
     elif step.name == "results":
         # Once a day even when NSE refused: the next day's run tries again.
         _update(results_fetched=today.isoformat())

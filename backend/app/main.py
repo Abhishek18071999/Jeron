@@ -7,6 +7,7 @@ from app.api import (
     dashboard,
     data,
     deals,
+    delivery,
     explain,
     fundamentals,
     health,
@@ -46,6 +47,7 @@ app.include_router(journal.router)
 app.include_router(stocks.router)
 app.include_router(explain.router)
 app.include_router(deals.router)
+app.include_router(delivery.router)
 app.include_router(fundamentals.router)
 app.include_router(dashboard.router)
 app.include_router(analytics.router)

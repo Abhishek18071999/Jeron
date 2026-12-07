@@ -960,6 +960,43 @@ MULTIFACTOR = Strategy(
     registered_on=date(2026, 12, 6),
 )
 
+
+# delivery-v1 (docs/plans/delivery-v1.md): a fresh 10-week high in an uptrend, with the
+# delivered volume well above its six-month average (shares being taken home).
+def _accumulation_condition(m: Market, p: Params) -> Array:
+    if m.delivery_ratio is None:
+        raise ValueError("this strategy needs the delivery position (run lists)")
+    if m.prior_high_50 is None:
+        raise ValueError("this strategy needs the 50-session highs")
+    ratio = np.nan_to_num(m.delivery_ratio, nan=0.0)
+    return np.asarray(
+        (m.close > m.prior_high_50)
+        & _uptrend(m)
+        & m.regime_is(Regime.BULL, Regime.SIDEWAYS)
+        & (ratio >= p["min_ratio"]),
+        dtype=bool,
+    )
+
+
+ACCUMULATION = Strategy(
+    key="accumulation",
+    version="accumulation-v1",
+    name="10-week high with rising delivery (positional)",
+    tier=Tier.POSITIONAL,
+    summary="Buy a fresh 10-week high in an uptrend when delivered volume is well above normal.",
+    grid_axes={"min_ratio": (1.5,), "stop_atr": (3.0,)},
+    default={"min_ratio": 1.5, "stop_atr": 3.0},
+    describe=lambda p: [
+        "Enter when the close is above the highest high of the previous 50 sessions, the "
+        "close is above the 50-day EMA and the 50-day above the 200-day, the market "
+        "regime is not bear, and the delivered volume (NSE's deliverable quantity) over "
+        f"the last 20 sessions averages at least {p['min_ratio']:g}x its 120-session "
+        "average."
+    ],
+    condition=_accumulation_condition,
+    registered_on=date(2026, 12, 6),
+)
+
 STRATEGIES = {
     s.key: s
     for s in (
@@ -985,6 +1022,7 @@ STRATEGIES = {
         MOMENTUM_QUALITY,
         EARNINGS_DRIFT,
         MULTIFACTOR,
+        ACCUMULATION,
     )
 }
 
