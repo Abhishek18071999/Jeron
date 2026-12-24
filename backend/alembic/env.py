@@ -6,6 +6,7 @@ from alembic import context
 from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.config import get_settings
 from app.db import Base
+from app.markets.guard import check_connection
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
@@ -33,6 +34,11 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+    # Never migrate another market's database (decision 0021). Its own connection: a
+    # read on the migrations' connection would leave a transaction open, and the
+    # migrations would then never be committed.
+    with connectable.connect() as connection:
+        check_connection(connection, get_settings().market)
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():

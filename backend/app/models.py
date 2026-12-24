@@ -903,3 +903,14 @@ class FinancialResult(Base):
     # and the year-to-date facts (the cash-flow statement), as text by element name.
     balance: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     ytd: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+
+
+class MarketMarker(Base):
+    """Which market this database belongs to (decision 0021): one row, written the first
+    time an instance uses the database. An instance of the other market refuses to
+    start against it (app/markets/guard.py)."""
+
+    __tablename__ = "market_marker"
+
+    market: Mapped[str] = mapped_column(String(8), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

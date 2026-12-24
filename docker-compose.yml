@@ -148,6 +148,103 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ----- The US market (decision 0021): a separate instance with its own database,
+  # services, data, imports, backups, API token and alerts. Not started by a plain
+  # `docker compose up`; start it with `docker compose --profile us up`. It never shares
+  # anything with India's services above. Until its jobs are built (docs/plans/US0.md
+  # onwards) its scheduler is idle and its CLI runs only `market`, `api-token`,
+  # `auth-setup`, `stop-all` and `resume`.
+  db-us:
+    profiles: ["us"]
+    restart: unless-stopped
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jeron}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jeron}
+      POSTGRES_DB: jeron_us
+    volumes:
+      - pgdata-us:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jeron} -d jeron_us"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend-us:
+    profiles: ["us"]
+    restart: unless-stopped
+    build: ./backend
+    environment: &backend-us-env
+      <<: *backend-env
+      JERON_MARKET: us
+      JERON_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jeron}:${POSTGRES_PASSWORD:-jeron}@db-us:5432/jeron_us
+      JERON_ALLOWED_HOSTS: localhost,127.0.0.1,backend-us
+      JERON_TIMEZONE: America/New_York
+      JERON_API_TOKEN: ${JERON_US_API_TOKEN:-}
+      # The US account's own capital (US$) and risk; never added to India's.
+      JERON_CAPITAL: ${JERON_US_CAPITAL:-10000}
+      JERON_RISK_PCT: ${JERON_US_RISK_PCT:-1}
+      # Its own alerts, so a US alert can never be read as an India one. Empty: off.
+      JERON_TELEGRAM_BOT_TOKEN: ${JERON_US_TELEGRAM_BOT_TOKEN:-}
+      JERON_TELEGRAM_CHAT_ID: ${JERON_US_TELEGRAM_CHAT_ID:-}
+      JERON_ALERT_EMAIL_TO: ${JERON_US_ALERT_EMAIL_TO:-}
+      JERON_NEWS_MONTHLY_BUDGET_USD: ${JERON_US_NEWS_MONTHLY_BUDGET_USD:-10}
+      JERON_HEARTBEAT_URL: ${JERON_US_HEARTBEAT_URL:-}
+      JERON_BACKUP_DIR: ${JERON_US_BACKUP_DIR:-./backups-us}
+    volumes:
+      - marketdata-us:/data
+      - ./imports-us:/imports
+      - ${JERON_US_BACKUP_DIR:-./backups-us}:/backups:ro
+    depends_on:
+      db-us:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  scheduler-us:
+    profiles: ["us"]
+    build: ./backend
+    command: ["python", "-m", "app.scheduler"]
+    environment:
+      <<: *backend-us-env
+    volumes:
+      - marketdata-us:/data
+      - ./imports-us:/imports
+      - ${JERON_US_BACKUP_DIR:-./backups-us}:/backups:ro
+    depends_on:
+      backend-us:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backup-us:
+    profiles: ["us"]
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db-us
+      PGUSER: ${POSTGRES_USER:-jeron}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-jeron}
+      PGDATABASE: jeron_us
+      TZ: Asia/Kolkata
+      BACKUP_TIME: ${JERON_BACKUP_TIME:-02:00}
+      BACKUP_KEEP: ${JERON_BACKUP_KEEP:-14}
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - ${JERON_US_BACKUP_DIR:-./backups-us}:/backups
+    depends_on:
+      db-us:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
   marketdata:
+  pgdata-us:
+  marketdata-us:

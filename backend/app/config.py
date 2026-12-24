@@ -5,10 +5,17 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.markets import Market, MarketProfile, profile_for
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="JERON_", extra="ignore")
 
+    # Which market this instance serves: "in" (India, NSE) or "us" (NYSE, Nasdaq). Each
+    # market is its own instance with its own database (decision 0021); the database
+    # records its market and an instance of the other market refuses to use it
+    # (app/markets/guard.py).
+    market: Market = Market.IN
     database_url: str = "postgresql+psycopg://jeron:jeron@localhost:5432/jeron"
     # Comma-separated origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
@@ -97,6 +104,10 @@ class Settings(BaseSettings):
     # Called when the daily run finishes, for an outside monitor that alerts when the
     # ping doesn't come (e.g. a healthchecks.io check URL). Empty: off.
     heartbeat_url: str = ""
+
+    @property
+    def profile(self) -> MarketProfile:
+        return profile_for(self.market)
 
     @property
     def telegram_ready(self) -> bool:

@@ -9,6 +9,21 @@ per milestone, tests are part of done, never commit secrets. `docs/decisions/` s
 things are the way they are (numbered, cited below as "decision 00NN");
 `docs/architecture/` is a longer walkthrough of the system and the database.
 
+## Two markets, never mixed
+
+India (NSE) is the market Jeron was built for. The US (NYSE, Nasdaq) is a second,
+separate instance of the same code (decision 0021, `docs/plans/US0.md`, brief in
+`docs/prompts/usa-market-prompt.md`): `JERON_MARKET=in` (default) or `us` picks the
+`MarketProfile` (`app/markets/`), and each market has its own database, services
+(Compose `us` profile: `db-us`, `backend-us`, `scheduler-us`, `backup-us`), data,
+imports, backups, token, alerts and risk settings. `app/markets/guard.py` and the
+`market_marker` table make the API, scheduler, CLI and migrations refuse the other
+market's database. Never add numbers across markets, never cite one market's evidence
+for the other, and keep India's tests and golden numbers unchanged when touching shared
+code. Until its jobs are built (US1 onwards) the US instance runs only `market`,
+`api-token`, `auth-setup`, `stop-all`, `resume` (`US_COMMANDS`), and its scheduler is
+idle. `GET /instance` says which market an API serves.
+
 ## How it fits together
 
 Five Docker Compose services: `db` (Postgres 16), `backend` (the FastAPI API),
@@ -290,7 +305,9 @@ behaviour by adding a version, not by editing what a stored row meant.
     `paper-review` (strategy proposals from paper trades, forward checks),
     `proposal-validate [ID]` (their backtest check),
     `tradebook FILE`, `auth-setup` (the web login's secrets).
-  - `app/calendar/` NSE trading calendar; holidays live in `nse_holidays.csv`. From
+  - `app/calendar/` NSE trading calendar; holidays live in `nse_holidays.csv`. The US's
+  is `nyse.py` with `nyse_holidays.csv` (holidays and 13:00 ET early closes,
+  `TradingCalendar.is_early_close`). From
     November, a missing next year is warned on `/setup` and in the pre-open check, and
     `tests/test_calendar.py` fails from 1 January of a year not in the file.
   - `alembic/versions/` migrations. Generate with autogenerate, then review.
@@ -358,7 +375,9 @@ Web (from `web/`):
   runner on `src/lib/*.test.ts`), `npm run build`
 - One test file: `node --experimental-strip-types --test src/lib/briefing.test.ts`
 
-Everything: `docker compose up --build` from the repo root.
+Everything: `docker compose up --build` from the repo root (India). With the US
+instance too: `docker compose --profile us up --build` (US API on localhost:8001);
+`docker compose exec backend-us python -m app.cli market` says what it is.
 
 ## Conventions
 

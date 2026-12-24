@@ -9,8 +9,11 @@ __pycache__/
 .ruff_cache/
 backend/data/
 backups/
+backups-us/
 imports/*
 !imports/README.txt
+imports-us/*
+!imports-us/README.txt
 *.dump
 *.dump.sha256
 web/AGENTS.md

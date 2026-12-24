@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,6 +14,7 @@ from app.api import (
     explain,
     fundamentals,
     health,
+    instance,
     journal,
     market,
     news,
@@ -28,7 +32,21 @@ from app.api import (
 from app.api.security import ApiGuard
 from app.config import get_settings
 
-app = FastAPI(title="Jeron API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Refuses to start on another market's database (decision 0021)."""
+    from sqlalchemy.orm import Session
+
+    from app.db import get_engine
+    from app.markets.guard import check_database
+
+    with Session(get_engine()) as session:
+        check_database(session, get_settings().market)
+    yield
+
+
+app = FastAPI(title="Jeron API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
@@ -38,6 +56,7 @@ app.add_middleware(
 # Added last, so it runs first: unknown hosts and requests without the token stop here.
 app.add_middleware(ApiGuard)
 app.include_router(health.router)
+app.include_router(instance.router)
 app.include_router(data.router)
 app.include_router(scan.router)
 app.include_router(backtests.router)
