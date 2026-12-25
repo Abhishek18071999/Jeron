@@ -491,3 +491,22 @@ def test_ibkr_import_and_the_us_portfolio_through_a_split(session):
     session.commit()
     (pos,) = us_portfolio(session, date(2015, 3, 6))["positions"]
     assert pos["action"].startswith("sell at the next open")
+
+
+def test_us_watchdog_says_when_the_day_has_no_report(session, monkeypatch, capsys):
+    from datetime import datetime as dt
+
+    from app.enums import QualityStatus as Q
+    from app.models import DataQualityReport
+
+    class Frozen(dt):
+        @classmethod
+        def now(cls, tz=None):  # 2026-06-02 23:30 New York, a Tuesday
+            return dt(2026, 6, 2, 23, 30, tzinfo=pipeline.ET).astimezone(tz)
+
+    monkeypatch.setattr(cli, "datetime", Frozen)
+    assert cli.main(["watchdog"]) == 1
+    assert "no data report for 2026-06-02" in capsys.readouterr().out
+    session.add(DataQualityReport(trade_date=date(2026, 6, 2), status=Q.PASS, details={}))
+    session.commit()
+    assert cli.main(["watchdog"]) == 0

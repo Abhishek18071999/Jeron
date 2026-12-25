@@ -189,6 +189,24 @@ def overview(session: Session) -> dict[str, Any]:
         "signals": latest_signals(session),
         "backtests": latest_backtests(session),
         "baseline": BASELINE,
+        "backups": backups(),
+    }
+
+
+def backups() -> dict[str, Any] | None:
+    """The US backups folder's health (backup-us; US8), or None outside Docker."""
+    from app.backups import configured_status
+
+    settings = get_settings()
+    status = configured_status(settings.backups_mount, settings.backup_dir)
+    if status is None:
+        return None
+    return {
+        "newest": status.newest,
+        "newest_at": status.newest_at.isoformat() if status.newest_at else None,
+        "count": status.count,
+        "restore_ok": None if status.check is None else status.check.ok,
+        "problem": status.problem,
     }
 
 

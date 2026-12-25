@@ -87,6 +87,7 @@ def test_us_commands():
         "alerts",
         "edgar",
         "tradebook",
+        "watchdog",
     } == US_COMMANDS
 
 

@@ -112,6 +112,7 @@ export type UsOverview = {
   signals: { date: string | null; rows: UsSignal[] };
   backtests: UsBacktest[];
   baseline: string;
+  backups: { newest: string | null; newest_at: string | null; count: number; restore_ok: boolean | null; problem: string | null } | null;
 };
 
 export type UsPosition = {

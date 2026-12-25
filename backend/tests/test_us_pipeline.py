@@ -150,15 +150,26 @@ def test_retry_only_when_the_day_has_no_good_report():
     assert calls == [["daily", "--date", "2026-06-02"]] * 2
 
 
-def test_catch_up_backfills_an_empty_database_then_runs_daily():
+def test_catch_up_backfills_an_empty_database_then_runs_daily_and_the_first_backtest():
     calls, run = _recorder()
     at = lambda: datetime(2026, 6, 3, 9, 0, tzinfo=ET)  # noqa: E731
-    ran = us_scheduler.catch_up(run, at, lambda: False, lambda d: None)
-    assert ran == ["backfill", "daily"]
-    assert calls == [["backfill", "--start", "2010-01-01"], ["daily", "--date", "2026-06-02"]]
+    ran = us_scheduler.catch_up(run, at, lambda: False, lambda d: None, lambda: False)
+    assert ran == ["backfill", "daily", "backtest"]
+    assert calls == [
+        ["backfill", "--start", "2010-01-01"],
+        ["daily", "--date", "2026-06-02"],
+        ["backtest"],
+    ]
     calls.clear()
-    assert us_scheduler.catch_up(run, at, lambda: True, lambda d: QualityStatus.PASS) == []
-    assert calls == []
+    done = us_scheduler.catch_up(run, at, lambda: True, lambda d: QualityStatus.PASS, lambda: True)
+    assert done == [] and calls == []
+
+
+def test_watchdog_job_on_trading_days():
+    calls, run = _recorder()
+    us_scheduler.watchdog_job(run, lambda: datetime(2026, 6, 2, 23, 30, tzinfo=ET))
+    us_scheduler.watchdog_job(run, lambda: datetime(2026, 6, 6, 23, 30, tzinfo=ET))
+    assert calls == [["watchdog"]]
 
 
 def test_alerts_job_runs_on_trading_days():

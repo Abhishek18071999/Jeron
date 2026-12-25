@@ -50,6 +50,10 @@ dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`)
   is the Indian-resident tax view (24-month lots, LRS, TCS, Schedule FA, US estate
   tax). `us_service.py` and `GET /us/portfolio` give positions restated through Yahoo
   splits, with the stop flag; web `/us/portfolio`.
+- US8 (`docs/plans/US8.md`): `watchdog` (US) at 23:30 ET (one `us-late:` alert when
+  the session has no report); the US daily pings the US heartbeat; `/us/overview`
+  carries the `backups-us` health; the US catch-up runs the first `backtest`;
+  `docs/runbook.md` has a US section.
 - `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
   volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
   against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after

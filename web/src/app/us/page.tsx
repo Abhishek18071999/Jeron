@@ -64,6 +64,12 @@ function Overview({ o }: { o: UsOverview }) {
           </ul>
         )}
         {!data && <div className="mt-3"><EmptyState setup={false} command={usCli("backfill --start 2010-01-01")}>No US prices stored yet.</EmptyState></div>}
+        {o.backups && (
+          <p className={`mt-3 text-xs ${o.backups.problem ? "text-bad" : "text-muted"}`}>
+            Backups (backups-us): {o.backups.problem ?? `${o.backups.count} kept, newest ${o.backups.newest ?? "-"}`}
+            {o.backups.restore_ok === false ? "; the last test restore failed" : ""}
+          </p>
+        )}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">

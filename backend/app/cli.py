@@ -90,7 +90,7 @@ from app.fundamentals.job import (
 from app.journal.importer import import_tradebook
 from app.markets import Market
 from app.markets.guard import MarketMismatchError, check_database
-from app.models import Alert, DailyBar, StrategyProposal
+from app.models import Alert, DailyBar, DataQualityReport, StrategyProposal
 from app.news.deepseek import LabellerError
 from app.news.job import (
     api_error_message,
@@ -191,6 +191,7 @@ US_DATA_COMMANDS = (
     "alerts",
     "edgar",
     "tradebook",
+    "watchdog",
 )
 
 
@@ -238,7 +239,41 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
             )
         if run_us_scan(session, day, log=_log).status == "ok":
             run_us_paper(session, day, log=_log)
+        if status != QualityStatus.FAIL:
+            # The outside monitor's ping (US8): the US instance's own JERON_HEARTBEAT_URL.
+            ping_heartbeat(get_settings().heartbeat_url, log=_log)
         return 1 if status == QualityStatus.FAIL else 0
+    if args.command == "watchdog":
+        # The US dead-man's switch (US8): one alert when the newest session whose data
+        # should be ready has no quality report.
+        day = us.session_for(now, calendar)
+        if session.scalar(select(DataQualityReport.id).where(DataQualityReport.trade_date == day)):
+            _log(f"US data for {day} is in: nothing to say.")
+            return 0
+        text = (
+            f"Jeron USA: no data report for {day} yet. The daily run at 18:30 New York and "
+            "its 22:00 retry did not finish: check that the US instance is running "
+            "(docker compose --profile us ps) and its scheduler's log."
+        )
+        channels = channels_from(effective_settings(session))
+        if not channels:
+            _log(NOT_SET_UP)
+            _log(text)
+            return 1
+        outcome = AlertOutcome(day, "ok")
+        _send(
+            session,
+            channels,
+            f"us-late:{day}",
+            "late",
+            text,
+            f"Jeron USA: no data for {day}",
+            outcome,
+            now,
+            day,
+        )
+        _log(text)
+        return 1
     if args.command == "scan":
         day = args.date or us.session_for(now, calendar)
         return 0 if run_us_scan(session, day, log=_log).status == "ok" else 1
