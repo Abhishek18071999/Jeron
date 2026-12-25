@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     # The dead-man's switch (app/alerts/watchdog.py): by this time the daily summary
     # must have gone out, or one alert says it didn't.
     schedule_watchdog: str = "19:45"
+    # The US instance's daily run and its retry (HH:MM, New York time; docs/plans/US1.md).
+    us_schedule_daily: str = "18:30"
+    us_schedule_daily_retry: str = "22:00"
+    # On start, the US scheduler backfills an empty database and runs a missed daily
+    # (app/us_scheduler.py). Off in CI, so the smoke test never downloads history.
+    us_catch_up: bool = True
     # Called when the daily run finishes, for an outside monitor that alerts when the
     # ping doesn't come (e.g. a healthchecks.io check URL). Empty: off.
     heartbeat_url: str = ""

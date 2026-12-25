@@ -151,9 +151,9 @@ services:
   # ----- The US market (decision 0021): a separate instance with its own database,
   # services, data, imports, backups, API token and alerts. Not started by a plain
   # `docker compose up`; start it with `docker compose --profile us up`. It never shares
-  # anything with India's services above. Until its jobs are built (docs/plans/US0.md
-  # onwards) its scheduler is idle and its CLI runs only `market`, `api-token`,
-  # `auth-setup`, `stop-all` and `resume`.
+  # anything with India's services above. Its scheduler runs the US data jobs in New
+  # York time (docs/plans/US1.md: `lists`, `backfill`, `daily`, `quality`); its CLI runs
+  # those, `market`, `api-token`, `auth-setup`, `stop-all` and `resume`, never NSE's.
   db-us:
     profiles: ["us"]
     restart: unless-stopped
@@ -193,6 +193,10 @@ services:
       JERON_NEWS_MONTHLY_BUDGET_USD: ${JERON_US_NEWS_MONTHLY_BUDGET_USD:-10}
       JERON_HEARTBEAT_URL: ${JERON_US_HEARTBEAT_URL:-}
       JERON_BACKUP_DIR: ${JERON_US_BACKUP_DIR:-./backups-us}
+      # The US daily run and its retry, New York time (docs/plans/US1.md).
+      JERON_US_SCHEDULE_DAILY: ${JERON_US_SCHEDULE_DAILY:-18:30}
+      JERON_US_SCHEDULE_DAILY_RETRY: ${JERON_US_SCHEDULE_DAILY_RETRY:-22:00}
+      JERON_US_CATCH_UP: ${JERON_US_CATCH_UP:-true}
     volumes:
       - marketdata-us:/data
       - ./imports-us:/imports

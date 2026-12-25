@@ -128,6 +128,10 @@ class MarketInputs:
     # delivery-v1: the delivered share of each day's volume (0-1) per symbol; None = the
     # delivery position isn't loaded.
     delivery: Mapping[str, Mapping[date, float]] | None = None
+    # An index's members by day, per symbol: [start, end) intervals, None = open. Only
+    # members are in the universe. None = no membership rule (India: every stock that
+    # passes the rules; the US's free-data study: the S&P 500, decision 0021).
+    membership: Mapping[str, Sequence[tuple[date | None, date | None]]] | None = None
 
 
 @dataclass
@@ -350,6 +354,8 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
     last_day = np.full(s_count, -1, dtype=int)
     exclusions = {"not_eq_series": 0, "low_price": 0, "low_turnover": 0, "gsm": 0, "asm": 0}
     exclusions["short_history"] = 0
+    if inputs.membership is not None:
+        exclusions["not_member"] = 0
 
     nifty500 = _index_series(days, inputs.nifty500)
     n500 = {d: float(v) for d, v in inputs.nifty500.items()}
@@ -429,7 +435,7 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
             raw_close = close[s] / factor[s]
             price_ok = raw_close >= float(rules.min_price)
             turnover_ok = med_turn[s] >= float(rules.min_median_turnover)
-        checks = (
+        checks: tuple[tuple[str, Array], ...] = (
             ("not_eq_series", eq),
             ("low_price", price_ok),
             ("low_turnover", turnover_ok),
@@ -437,6 +443,13 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
             ("asm", ~asm),
             ("short_history", history >= rules.min_history),
         )
+        if inputs.membership is not None:
+            member = np.zeros(d_count, dtype=bool)
+            for joined, left in inputs.membership.get(stock.symbol, []):
+                for t, d in enumerate(days):
+                    if (joined is None or d >= joined) and (left is None or d < left):
+                        member[t] = True
+            checks = (("not_member", member), *checks)
         ok = traded.copy()
         for name, passed in checks:
             exclusions[name] += int(np.sum(ok & ~passed))

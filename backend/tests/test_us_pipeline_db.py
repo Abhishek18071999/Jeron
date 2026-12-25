@@ -1,0 +1,306 @@
+"""US1's jobs on a real database with a fake network (docs/plans/US1.md): lists,
+backfill, daily and quality, and the CLI dispatching them in the US instance only."""
+
+import json
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from alembic.config import Config
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import cli
+from app.config import get_settings
+from app.data.us import pipeline
+from app.data.us.listings import NASDAQ_LISTED, OTHER_LISTED
+from app.db import get_engine
+from app.enums import CorporateActionType, Exchange, QualityStatus
+from app.markets import Market
+from app.markets.guard import check_database
+from app.models import (
+    CorporateAction,
+    DailyBar,
+    DataQualityReport,
+    IndexBar,
+    IndexMembership,
+    Instrument,
+)
+from tests.conftest import TEST_DATABASE_URL, requires_db, reset_database
+from tests.test_migrations import BACKEND_DIR
+
+pytestmark = requires_db
+
+CURRENT = """{| class="wikitable sortable" id="constituents"
+|-
+! Symbol !! Security !! Sector !! Sub-Industry !! HQ !! Date added !! CIK !! Founded
+|-
+|| {{NyseSymbol|AAA}}
+|| [[Alpha Corp]]
+|| Industrials
+|| Machinery
+|| Ohio
+|| 2005-01-03
+|| 1
+|| 1950
+|-
+|| {{NasdaqSymbol|BBB}}
+|| [[Beta Inc]]
+|| Information Technology
+|| Software
+|| California
+|| 2015-03-02
+|| 2
+|| 1990
+|}
+"""
+CHANGES = """{| class="wikitable sortable" id="changes"
+|-
+! Effective Date !! Added !! !! Removed !! !! Reason !! Refs
+|-
+|| March 2, 2015
+|| BBB
+|| [[Beta Inc]]
+|| CCC
+|| [[Gamma Co]]
+|| Acquired.
+||
+|-
+|| March 2, 2015
+||
+||
+|| OLD
+|| [[Old Co]]
+|| Market cap.
+||
+|}
+"""
+NASDAQ = (
+    "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|"
+    "NextShares\nBBB|Beta Inc - Common Stock|Q|N|N|100|N|N\n"
+)
+OTHER = (
+    "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol"
+    "\nAAA|Alpha Corp Common Stock|N|AAA|N|100|N|AAA\n"
+)
+
+
+def _weekdays(start: date, end: date) -> list[date]:
+    out, d = [], start
+    while d <= end:
+        if d.weekday() < 5:
+            out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+def _chart(days, closes, splits=(), dividends=()):
+    ts = [int(datetime(d.year, d.month, d.day, 14, 30, tzinfo=UTC).timestamp()) for d in days]
+    stamp = {d: t for d, t in zip(days, ts, strict=True)}
+    return {
+        "chart": {
+            "result": [
+                {
+                    "meta": {"gmtoffset": -18000},
+                    "timestamp": ts,
+                    "indicators": {
+                        "quote": [
+                            {
+                                "open": closes,
+                                "high": [c * 1.01 for c in closes],
+                                "low": [c * 0.99 for c in closes],
+                                "close": closes,
+                                "volume": [1000] * len(days),
+                            }
+                        ]
+                    },
+                    "events": {
+                        "splits": {
+                            str(i): {"date": stamp[d], "numerator": n, "denominator": m}
+                            for i, (d, n, m) in enumerate(splits)
+                        },
+                        "dividends": {
+                            str(i): {"date": stamp[d], "amount": a}
+                            for i, (d, a) in enumerate(dividends)
+                        },
+                    },
+                }
+            ]
+        }
+    }
+
+
+DAYS = _weekdays(date(2015, 2, 23), date(2015, 3, 6))
+SPLIT_DAY = date(2015, 3, 3)
+CHARTS = {
+    # A 2-for-1 split on 3 March: Yahoo shows 50 before it (raw 100), 51 after.
+    "AAA": _chart(
+        DAYS,
+        [50.0 if d < SPLIT_DAY else 51.0 for d in DAYS],
+        splits=[(SPLIT_DAY, 2, 1)],
+        dividends=[(date(2015, 2, 25), 0.25)],
+    ),
+    "BBB": _chart(DAYS, [20.0 + i for i in range(len(DAYS))]),
+    "CCC": _chart([d for d in DAYS if d < date(2015, 3, 2)], [30.0] * 5),
+    # The ticker OLD now belongs to a company that listed on 4 March: not the old member.
+    "OLD": _chart([d for d in DAYS if d >= date(2015, 3, 4)], [9.0] * 3),
+    "^GSPC": _chart(DAYS, [2100.0] * len(DAYS)),
+    "^SP500TR": _chart(DAYS, [4000.0] * len(DAYS)),
+    "^VIX": _chart(DAYS, [14.0] * len(DAYS)),
+}
+
+
+class FakeNet:
+    """Serves the canned pages; anything else (NSE, say) fails the test."""
+
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+
+    def get(self, url: str, params: dict[str, str] | None = None) -> bytes:
+        self.urls.append(url)
+        pages = {
+            pipeline.WIKI_CURRENT: CURRENT,
+            pipeline.WIKI_CHANGES: CHANGES,
+            NASDAQ_LISTED: NASDAQ,
+            OTHER_LISTED: OTHER,
+        }
+        if url in pages:
+            return pages[url].encode()
+        prefix = pipeline.CHART.format(ticker="")
+        if url.startswith(prefix):
+            ticker = url[len(prefix) :]
+            if ticker in CHARTS:
+                return json.dumps(CHARTS[ticker]).encode()
+            from app.data.http import NotPublishedError
+
+            raise NotPublishedError(url)
+        raise AssertionError(f"unexpected request: {url}")
+
+
+@pytest.fixture
+def session(monkeypatch):
+    monkeypatch.setenv("JERON_DATABASE_URL", TEST_DATABASE_URL or "")
+    monkeypatch.setenv("JERON_MARKET", "us")
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    reset_database(config)
+    with Session(get_engine()) as s:
+        check_database(s, Market.US)
+        yield s
+    get_engine().dispose()
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+
+
+def _log(lines):
+    return lines.append
+
+
+def test_lists_store_us_instruments_and_point_in_time_membership(session):
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 6), _log(lines))
+    inst = {i.symbol: i for i in session.scalars(select(Instrument))}
+    assert inst["AAA"].exchange == Exchange.NYSE and inst["AAA"].name == "Alpha Corp"
+    assert (
+        inst["BBB"].exchange == Exchange.NASDAQ and inst["BBB"].sector == "Information Technology"
+    )
+    # Tickers no longer listed: exchange not known.
+    assert inst["CCC"].exchange == Exchange.US and inst["OLD"].exchange == Exchange.US
+    rows = {
+        (inst_by_id.symbol, m.start_date, m.end_date)
+        for m in session.scalars(select(IndexMembership))
+        for inst_by_id in [session.get(Instrument, m.instrument_id)]
+    }
+    assert rows == {
+        ("AAA", date(2011, 1, 1), None),
+        ("BBB", date(2015, 3, 2), None),
+        ("CCC", date(2011, 1, 1), date(2015, 3, 2)),
+        ("OLD", date(2011, 1, 1), date(2015, 3, 2)),
+    }
+    assert pipeline.members_on(session, date(2015, 3, 1)) == {"AAA", "CCC", "OLD"}
+    assert pipeline.members_on(session, date(2015, 3, 2)) == {"AAA", "BBB"}
+    # A second refresh adds nothing.
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 6), _log(lines))
+    assert len(session.scalars(select(IndexMembership)).all()) == 4
+
+
+def test_backfill_stores_raw_prices_actions_and_indices_and_skips_a_reused_ticker(session):
+    lines: list[str] = []
+    out = pipeline.backfill(
+        session, FakeNet().get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines)
+    )
+    assert out["skipped"] == {"OLD": "data starts 2015-03-04, membership 2015-02-23"}
+    aaa = session.scalar(select(Instrument.id).where(Instrument.symbol == "AAA"))
+    closes = dict(
+        session.execute(
+            select(DailyBar.trade_date, DailyBar.close).where(
+                DailyBar.instrument_id == aaa, DailyBar.source == "yahoo"
+            )
+        ).all()
+    )
+    # Stored raw: 100 before the split (Yahoo showed 50), 51 after.
+    assert closes[date(2015, 3, 2)] == Decimal("100.00")
+    assert closes[SPLIT_DAY] == Decimal("51.00")
+    actions = session.scalars(select(CorporateAction).where(CorporateAction.instrument_id == aaa))
+    kinds = {(a.action_type, a.ex_date) for a in actions}
+    assert (CorporateActionType.SPLIT, SPLIT_DAY) in kinds
+    assert (CorporateActionType.DIVIDEND, date(2015, 2, 25)) in kinds
+    assert session.scalar(
+        select(IndexBar.close).where(IndexBar.index_name == "VIX", IndexBar.trade_date == SPLIT_DAY)
+    ) == Decimal("14.0000")
+    old = session.scalar(select(Instrument.id).where(Instrument.symbol == "OLD"))
+    assert session.scalars(select(DailyBar).where(DailyBar.instrument_id == old)).first() is None
+    # A second backfill adds no row.
+    before = len(session.scalars(select(DailyBar)).all())
+    pipeline.backfill(session, FakeNet().get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines))
+    assert len(session.scalars(select(DailyBar)).all()) == before
+
+
+def test_daily_stores_the_day_and_its_quality_report(session):
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 4), _log(lines))
+    status = pipeline.daily(session, net.get, date(2015, 3, 4), date(2015, 3, 4), _log(lines))
+    assert status == QualityStatus.PASS
+    report = session.scalar(
+        select(DataQualityReport).where(DataQualityReport.trade_date == date(2015, 3, 4))
+    )
+    assert report is not None and report.details["members"] == 2
+    # The split day is not a big move: the split explains it.
+    status, details = pipeline.build_quality(session, SPLIT_DAY)
+    assert details["big_moves"] == {} and status == QualityStatus.PASS
+    # A day when a member has no bar and VIX is missing fails.
+    session.execute(IndexBar.__table__.delete().where(IndexBar.index_name == "VIX"))
+    session.commit()
+    status, details = pipeline.build_quality(session, date(2015, 3, 4))
+    assert status == QualityStatus.FAIL and "no close for VIX" in details["problems"]
+    assert not any("nseindia" in u or "nsearchives" in u for u in net.urls)
+
+
+def test_the_us_cli_runs_the_us_pipeline(session, monkeypatch, capsys):
+    net = FakeNet()
+
+    class FakeFetcher:
+        def __init__(self, *a, **k) -> None:
+            self.get = net.get
+
+    monkeypatch.setattr(cli, "Fetcher", FakeFetcher)
+    assert cli.main(["lists"]) == 0
+    assert cli.main(["daily", "--date", "2015-03-04"]) == 0
+    assert cli.main(["quality", "--start", "2015-03-03", "--end", "2015-03-04"]) == 0
+    # Over the whole range: `daily` fetched only 4 March's members, so the February days
+    # (when CCC and OLD were members too) fail for missing bars, and 2 March warns
+    # (AAA's close unchanged for 6 sessions).
+    assert cli.main(["quality", "--start", "2015-02-23", "--end", "2015-03-06"]) == 1
+    out = capsys.readouterr().out
+    assert "S&P 500: 2 members today" in out and "2015-03-04: PASS" in out
+    assert "2015-02-23: FAIL (1/3)" in out and "2015-03-02: WARN (2/2)" in out
+    assert all("nse" not in u for u in net.urls)
+    # India's jobs still refuse to run here.
+    assert cli.main(["scan"]) == 2
+    # The kill switch works in the US instance, in its own database.
+    assert cli.main(["stop-all", "--reason", "testing the US switch"]) == 0
+    assert cli.main(["resume"]) == 0

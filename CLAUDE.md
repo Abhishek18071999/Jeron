@@ -20,9 +20,21 @@ imports, backups, token, alerts and risk settings. `app/markets/guard.py` and th
 `market_marker` table make the API, scheduler, CLI and migrations refuse the other
 market's database. Never add numbers across markets, never cite one market's evidence
 for the other, and keep India's tests and golden numbers unchanged when touching shared
-code. Until its jobs are built (US1 onwards) the US instance runs only `market`,
-`api-token`, `auth-setup`, `stop-all`, `resume` (`US_COMMANDS`), and its scheduler is
-idle. `GET /instance` says which market an API serves. US strategies are pre-registered
+code. The US instance runs only `US_COMMANDS`: `market`, `api-token`, `auth-setup`,
+`stop-all`, `resume`, and US1's data commands `lists`, `backfill`, `quality`, `daily`,
+which `app/cli.py` (`_us_command`) dispatches to `app/data/us/pipeline.py`, never to
+NSE's jobs (`docs/plans/US1.md`). The pipeline uses free data:
+- Nasdaq Trader's symbol directory for exchanges (`app/data/us/listings.py`);
+- S&P 500 membership from Wikipedia, stored append-only in `index_memberships`;
+- Yahoo bars stored raw (source `yahoo`) with splits and dividends;
+- ^GSPC, ^SP500TR and VIX in `index_bars`.
+The pure `app/data/us/quality.py` gives the daily report: FAIL below 95% member
+coverage or without the S&P 500/VIX close; no second source on free data. US
+instruments use the US `Exchange` values (`US_EXCHANGES`; "US" = no longer listed),
+looked up by symbol across them. `app/us_scheduler.py` runs `daily` at 18:30 ET and a
+22:00 retry on NYSE days, and backfills an empty database on start
+(`JERON_US_CATCH_UP`); `app.scheduler.main` hands over to it when `JERON_MARKET=us`.
+`GET /instance` says which market an API serves. US strategies are pre-registered
 in `docs/plans/us-strategies-v1.md` (five families, one grid point each, and the
 proposed Gate T: after costs and Indian tax, a strategy must beat holding SPY).
 `app/backtest/costs_us.py` holds the US costs (IBKR fixed plan assumed; SEC fee and
@@ -31,7 +43,21 @@ slab short-term, 12.5% long-term with no exemption, the 25% US dividend withhold
 credited); pure. `app/backtest/us_rotation.py` is a research-only fund-rotation
 simulator for studies before the US engine exists, never saved as runs. The first study
 is `docs/backtests/us-sector-trend-v1/`: data only up to 2025-11-28, holdout untouched;
-it failed Gate T.
+it failed Gate T. Free data only for now (Abhishek's choice): `app/data/us/sp500.py`
+rebuilds S&P 500 membership by day from Wikipedia's current list and change table (from
+2011; `ticker_renames.csv` follows renamed members), `app/data/us/yahoo_bars.py` turns
+Yahoo's split-adjusted chart into `StockData` (dividends net of the 25% withheld);
+`MarketInputs.membership` (None for India) keeps the universe to index members.
+`app/backtest/strategies_us.py` is the US registry (`US_STRATEGIES`: momentum-us-v1,
+low-vol-us-v1), separate from India's `STRATEGIES`; `costs_us.US_ENGINE_COSTS` is the
+US costs in the engine's `CostModel` fields; `app/backtest/gate_t.py` is the after-tax
+equity of an engine run (Gate T). Their study, `docs/backtests/us-stocks-v1/`, is
+survivorship-biased research only. `app/backtest/us_free_data.py` loads that free-data market from
+the cached files (shared by the studies). `app/backtest/us_portfolio.py` holds the v2
+fully invested portfolios (`docs/plans/us-strategies-v2.md`: momentum-us-v2,
+low-vol-us-v2; `RankedPortfolio`, `market_prices`) run on `us_rotation`; study
+`docs/backtests/us-portfolios-v2/`: both fail Gate T (7 US trials, none beat a held SPY
+after Indian tax).
 
 ## How it fits together
 

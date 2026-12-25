@@ -1,0 +1,14 @@
+# S&P 500 members whose ticker changed while (or after) they were members, as the
+# change table names them. old -> the ticker the company used later (and Yahoo keeps
+# its history under). Used by app/data/us/sp500.py to follow one company across a
+# rename. Found by `rebuild`'s checks against the 2026-12-25 pages.
+old,new,changed,company
+FB,META,2022-06-09,Meta Platforms
+CDAY,DAY,2024-02-01,Dayforce (Ceridian)
+FLT,CPAY,2024-03-25,Corpay (FleetCor)
+RE,EG,2023-07-10,Everest Group
+KORS,CPRI,2019-01-02,Capri Holdings (Michael Kors)
+DLPH,APTV,2017-12-05,Aptiv (Delphi Automotive)
+JOYG,JOY,2011-12-01,Joy Global (moved from Nasdaq to NYSE)
+UA.C,UA,2016-12-07,Under Armour class C
+SATS,ECHO,2026-01-01,EchoStar
