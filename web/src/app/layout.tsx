@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 
 import { CommandPalette } from "@/components/command-palette";
 import { IndiaOnly, MarketSwitch, TabBar, TopNav } from "@/components/nav";
@@ -23,11 +24,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Every page is rendered for its request, so each carries that request's script
+  // nonce (src/lib/csp.ts); a page built ahead would carry none and its scripts would
+  // be refused.
+  await connection();
   return (
     <html lang="en">
       <body className="min-h-dvh antialiased">

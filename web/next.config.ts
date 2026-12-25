@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
-// Sent with every page. Jeron is never shown inside another site's frame (clickjacking
-// on the journal or Settings), files are never sniffed into another type, and links out
-// don't carry Jeron's paths. Scripts are not limited by a script-src policy: Next.js's
-// inline scripts would need a nonce on every page, and every script here is Jeron's own.
+// Sent with every response. Jeron is never shown inside another site's frame
+// (clickjacking on the journal or Settings), files are never sniffed into another type,
+// and links out don't carry Jeron's paths. Pages also get a script-src policy with a
+// nonce from src/proxy.ts (src/lib/csp.ts); this one covers static files.
 const securityHeaders = [
   {
     key: "Content-Security-Policy",

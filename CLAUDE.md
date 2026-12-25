@@ -409,7 +409,9 @@ behaviour by adding a version, not by editing what a stored row meant.
   `/setup` shows the autopilot and takes uploads (`src/app/setup/actions.ts`).
   Ctrl+K opens the command palette (`src/components/command-palette.tsx`); the trade
   plan form recalculates through the read-only `/api/plan` route handler.
-  Login (password + TOTP, decision 0012): `src/proxy.ts` guards every route,
+  Login (password + TOTP, decision 0012): `src/proxy.ts` guards every route (and sets
+  the Content Security Policy with a per-request script nonce, `src/lib/csp.ts`; every
+  page renders per request, the root layout awaits `connection()`),
   `src/lib/auth.ts`, `src/app/login/`; `/settings` changes risk and alert settings.
   Today opens with the decision strip (regime, heat, candidates, data status), then the
   morning briefing (`src/lib/briefing.ts`, ticks in `src/components/briefing.tsx`), and has
