@@ -4,11 +4,12 @@ sector exposure, measured against the spec section 5 limits. Pure: no database.
 Definitions (the engine's, `app.backtest.engine`):
 - open risk of a position = max(0, entry - today's stop) x shares held. Once the stop
   is at breakeven or above, the position adds nothing.
-- portfolio heat = total open risk as a % of capital; warned at 5%, new entries blocked
+- portfolio heat = total open risk as a % of equity (of capital when the journal gives
+  no equity); warned at 5%, new entries blocked
   above 6% (`PortfolioRules.heat_warn_pct`, `heat_block_pct`).
 - give-back = max(0, last close - today's stop) x shares held: what hitting every stop
   would cost from today's close.
-- sector exposure = shares x last close per sector, as a % of capital; the sector cap is
+- sector exposure = shares x last close per sector, as a % of equity (as heat); the sector cap is
   `JERON_SECTOR_CAP_PCT`. Stocks without a known sector are grouped as "Unknown".
 
 - idle cash = capital - open positions at cost - the cost of the next session's live
@@ -105,6 +106,9 @@ class Holding:
     # shares, and the stop before the last close when that close raised it.
     broker_shares: int | None = None
     stop_raised_from: Decimal | None = None
+    # The shares still held, by the buy they came from (first in, first out), on
+    # today's share basis. Empty: one lot from `first_date` at `avg_entry`.
+    lots: list["OpenLot"] = field(default_factory=list)
 
     @property
     def value(self) -> Decimal | None:
@@ -224,6 +228,35 @@ def realised_sales(ticker: str, fills: Sequence[Fill]) -> list[Sale]:
 
 
 @dataclass(frozen=True)
+class OpenLot:
+    """Shares still held from one buy."""
+
+    buy_date: date
+    shares: int
+    price: Decimal  # the buy price, before charges (as `avg_entry`)
+
+
+def open_lots(fills: Sequence[Fill]) -> list[OpenLot]:
+    """The shares still held, by buy, after sales matched first in, first out (the
+    same matching as `realised_sales`)."""
+    lots: list[list[Any]] = []  # [buy date, shares left, price]
+    for f in sorted(fills, key=lambda f: (f.trade_date, f.side != "buy")):
+        if f.shares <= 0:
+            continue
+        if f.side == "buy":
+            lots.append([f.trade_date, f.shares, f.price])
+            continue
+        left = f.shares
+        while left and lots:
+            n = min(left, lots[0][1])
+            lots[0][1] -= n
+            left -= n
+            if not lots[0][1]:
+                lots.pop(0)
+    return [OpenLot(d, n, price) for d, n, price in lots]
+
+
+@dataclass(frozen=True)
 class LongTermExemption:
     """This financial year's long-term gains against the yearly exemption."""
 
@@ -291,28 +324,17 @@ def tax_notes(
     """Tax timing notes for the open positions (see the module docstring).
     `exemption_left` is this financial year's unused long-term exemption (the whole of
     it when not given)."""
-    st_pct, lt_pct = Decimal(str(TAX.stcg_new_pct)), Decimal(str(TAX.ltcg_new_pct))
     left = Decimal(str(TAX.ltcg_exempt_new)) if exemption_left is None else exemption_left
     notes = []
     for h in holdings:
         if h.last_close is None:
             continue
         gain = (h.last_close - h.avg_entry) * h.shares
-        turns = long_term_from(h.first_date)
-        if gain > 0 and as_of < turns <= as_of + timedelta(days=LTCG_SOON_DAYS + 1):
-            now, later, exempt = sell_now_or_later(gain, as_of, turns, left)
-            which = (
-                "next financial year's"
-                if financial_year(turns) != financial_year(as_of)
-                else "this financial year's"
-            )
-            notes.append(
-                f"{h.ticker} becomes long-term on {turns:%d %b %Y} (in {(turns - as_of).days} "
-                f"days): on today's ₹{gain:,.0f} gain, selling now costs about ₹{now:,.0f} in "
-                f"tax ({_g(st_pct)}% short-term), selling after that about ₹{later:,.0f} "
-                f"({_g(lt_pct)}% above the ₹{exempt:,.0f} of {which} exemption left), "
-                f"₹{now - later:,.0f} less. Follow the exit plan if the stop is hit first."
-            )
+        if len(h.lots) > 1:
+            # Each buy turns long-term on its own date (platform-review-v4 follow-up).
+            notes += _lot_notes(h, h.last_close, as_of, left)
+        else:
+            notes += _one_lot_note(h, gain, as_of, left)
         if gain < 0 and as_of.month in (2, 3):
             notes.append(
                 f"{h.ticker} is ₹{-gain:,.0f} below cost. If you would sell it anyway, selling "
@@ -320,6 +342,49 @@ def tax_notes(
                 "losses carry forward 8 years."
             )
     return notes
+
+
+def _soon(turns: date, as_of: date) -> bool:
+    return as_of < turns <= as_of + timedelta(days=LTCG_SOON_DAYS + 1)
+
+
+def _lot_notes(h: Holding, close: Decimal, as_of: date, left: Decimal) -> list[str]:
+    st_pct, lt_pct = Decimal(str(TAX.stcg_new_pct)), Decimal(str(TAX.ltcg_new_pct))
+    notes = []
+    for lot in h.lots:
+        gain = (close - lot.price) * lot.shares
+        turns = long_term_from(lot.buy_date)
+        if gain > 0 and _soon(turns, as_of):
+            now, later, exempt = sell_now_or_later(gain, as_of, turns, left)
+            notes.append(
+                f"{h.ticker}: {lot.shares} of your {h.shares} shares (bought "
+                f"{lot.buy_date:%d %b %Y}) become long-term on {turns:%d %b %Y} (in "
+                f"{(turns - as_of).days} days): on their ₹{gain:,.0f} gain, selling them now "
+                f"costs about ₹{now:,.0f} in tax ({_g(st_pct)}% short-term), after that about "
+                f"₹{later:,.0f} ({_g(lt_pct)}% above the ₹{exempt:,.0f} exemption left), "
+                f"₹{now - later:,.0f} less. Follow the exit plan if the stop is hit first."
+            )
+    return notes
+
+
+def _one_lot_note(h: Holding, gain: Decimal, as_of: date, left: Decimal) -> list[str]:
+    turns = long_term_from(h.lots[0].buy_date if h.lots else h.first_date)
+    if gain <= 0 or not _soon(turns, as_of):
+        return []
+    st_pct, lt_pct = Decimal(str(TAX.stcg_new_pct)), Decimal(str(TAX.ltcg_new_pct))
+    now, later, exempt = sell_now_or_later(gain, as_of, turns, left)
+    which = (
+        "next financial year's"
+        if financial_year(turns) != financial_year(as_of)
+        else "this financial year's"
+    )
+    return [
+        f"{h.ticker} becomes long-term on {turns:%d %b %Y} (in {(turns - as_of).days} "
+        f"days): on today's ₹{gain:,.0f} gain, selling now costs about ₹{now:,.0f} in "
+        f"tax ({_g(st_pct)}% short-term), selling after that about ₹{later:,.0f} "
+        f"({_g(lt_pct)}% above the ₹{exempt:,.0f} of {which} exemption left), "
+        f"₹{now - later:,.0f} less. Follow the exit plan if the stop is hit first."
+    ]
 
 
 def idle_cash_line(idle: Decimal, in_index: bool = False) -> str | None:
@@ -355,19 +420,25 @@ def totals(
     idle_in_index: bool = False,
     as_of: date | None = None,
     sales: Sequence[Sale] = (),
+    equity: Decimal | None = None,
 ) -> PortfolioTotals:
+    """`equity`: the account's equity from the journal. Heat and sector shares are of it
+    when given (the engine's and the trade plan's denominator), else of `capital`."""
+    base, base_word = (
+        (equity, "equity") if equity is not None and equity > 0 else (capital, "capital")
+    )
     value = sum((h.value or ZERO for h in holdings), ZERO)
     pnl = sum((h.pnl or ZERO for h in holdings), ZERO)
     open_risk = sum((h.open_risk or ZERO for h in holdings), ZERO)
     give_back = sum((h.give_back or ZERO for h in holdings), ZERO)
-    heat = open_risk / capital * 100 if capital > 0 else ZERO
+    heat = open_risk / base * 100 if base > 0 else ZERO
     by_sector: dict[str, list[Holding]] = {}
     for h in holdings:
         by_sector.setdefault(h.sector or UNKNOWN_SECTOR, []).append(h)
     sectors = []
     for name, members in by_sector.items():
         worth = sum((h.value or ZERO for h in members), ZERO)
-        pct = worth / capital * 100 if capital > 0 else ZERO
+        pct = worth / base * 100 if base > 0 else ZERO
         sectors.append(
             SectorExposure(
                 name,
@@ -392,7 +463,7 @@ def totals(
     for s in sectors:
         if s.over_cap:
             warnings.append(
-                f"{s.sector} is {s.pct_of_capital:.1f}% of capital, above the "
+                f"{s.sector} is {s.pct_of_capital:.1f}% of {base_word}, above the "
                 f"{_g(sector_cap_pct)}% sector cap."
             )
     without_stop = sum(1 for h in holdings if h.stop is None)

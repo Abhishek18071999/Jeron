@@ -37,9 +37,10 @@ device.
 
 The third line, `JERON_API_TOKEN`, is what the web app sends the backend API, so no
 other program on the computer (and no web page using DNS rebinding) can read or change
-your journal through it. If you set up the login before this existed, make just the
-token with `docker compose run --rm backend python -m app.cli api-token`. The Setup page
-says whether it is set.
+your journal through it. Without it the backend makes a token on its first start and
+the web app reads it from a Docker volume only the two share, so the API is never left
+open; set your own only if you want to call the API yourself (`docker compose run --rm
+backend python -m app.cli api-token` makes one). The Setup page says which is in use.
 
 ### Backups
 

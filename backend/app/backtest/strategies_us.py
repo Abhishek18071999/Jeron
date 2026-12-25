@@ -5,9 +5,11 @@ India's autopilot, paper accounts and reports never see a US strategy. They run 
 the same engine and walk-forward as India's, on a US `Market` (S&P 500 index in place
 of the Nifty 500, US costs from `costs_us.US_ENGINE_COSTS`).
 
-Only the two stock families the free data supports are here; earnings-drift-us-v1 and
-quality-momentum-us-v1 need SEC EDGAR, and sector-trend-us-v1 is studied with
-`us_rotation` until US3 (plan, amendment 1).
+momentum-us-v1 and low-vol-us-v1 need prices only. earnings-drift-us-v1 and
+quality-momentum-us-v1 (US6) need SEC EDGAR: results dates from 8-K item 2.02
+(`Market.results_reaction`) and gross profitability (`Market.gp_rank`). Without them
+their conditions raise ValueError and the jobs skip them, saying why.
+sector-trend-us-v1 is a fund study (`us_rotation`).
 """
 
 from datetime import date
@@ -125,4 +127,89 @@ LOW_VOL_US = Strategy(
     registered_on=REGISTERED,
 )
 
-US_STRATEGIES = [MOMENTUM_US, LOW_VOL_US]
+# earnings-drift-us-v1 (plan #4): two sessions after a strongly welcomed results 8-K.
+DRIFT_TOP = 0.90  # the reaction is in the top tenth of the past 252 sessions' reactions
+DRIFT_SESSIONS = 252
+DRIFT_LARGEST = 0.90  # skip the top tenth of the universe by median dollar volume
+
+
+def drift_entries(m: Market) -> Array:
+    """Bool (stocks, days): the close of the second session after a reaction day whose
+    reaction ranks in the top tenth of all reactions over the past 252 sessions (known
+    by then), for a stock not among the universe's most traded tenth."""
+    if m.results_reaction is None:
+        raise ValueError("this strategy needs results dates from SEC 8-K filings (edgar)")
+    reaction = m.results_reaction
+    out = np.zeros(m.close.shape, dtype=bool)
+    days = len(m.days)
+    seen: list[tuple[int, float]] = []  # (day, reaction) of every reaction so far
+    for t in range(1, days):
+        r = t - 1  # the session after the reaction day, where the reaction is recorded
+        col = reaction[:, r]
+        found = np.flatnonzero(~np.isnan(col))
+        recent = [v for d, v in seen if d > r - DRIFT_SESSIONS]
+        if len(found) and len(recent) >= 20:
+            cut = float(np.quantile(recent, DRIFT_TOP))
+            members = np.flatnonzero(m.universe[:, t])
+            if len(members):
+                # The stock's dollar-volume percentile in the universe (ties share one):
+                # the top tenth, the biggest stocks, is left out.
+                ranks = percentile_ranks(np.nan_to_num(m.median_turnover[members, t], nan=0.0))
+                rank_of = dict(zip(members.tolist(), ranks.tolist(), strict=True))
+                for s in found:
+                    if col[s] >= cut and rank_of.get(int(s), 1.0) < DRIFT_LARGEST:
+                        out[s, t] = True
+        seen += [(r, float(col[s])) for s in found]
+    return out
+
+
+EARNINGS_DRIFT_US = Strategy(
+    key="earnings-drift-us",
+    version="earnings-drift-us-v1",
+    name="US drift after a strongly welcomed results 8-K (positional)",
+    tier=Tier.POSITIONAL,
+    summary="Buy two sessions after results the market welcomed most, outside the biggest stocks.",
+    grid_axes={"stop_atr": (3.0,)},
+    default={"stop_atr": 3.0},
+    describe=lambda p: [
+        "Enter at the close of the second session after a results 8-K (item 2.02) whose "
+        "two-session reaction against the S&P 500 is in the top tenth of all reactions in "
+        "the past 252 sessions, when the stock is not in the universe's most traded tenth."
+    ],
+    condition=lambda m, p: drift_entries(m),
+    registered_on=REGISTERED,
+)
+
+
+# quality-momentum-us-v1 (plan #5): momentum-us-v1 kept to the profitable half.
+QUALITY_MIN_RANK = 0.50
+
+
+def _quality_momentum_condition(m: Market, p: Params) -> Array:
+    if m.gp_rank is None:
+        raise ValueError("this strategy needs gross profitability from SEC XBRL facts (edgar)")
+    gp = np.nan_to_num(m.gp_rank, nan=-1.0)
+    return np.asarray(_momentum_us_condition(m, p) & (gp >= QUALITY_MIN_RANK), dtype=bool)
+
+
+QUALITY_MOMENTUM_US = Strategy(
+    key="quality-momentum-us",
+    version="quality-momentum-us-v1",
+    name="US momentum leaders that are also profitable (invest)",
+    tier=Tier.INVEST,
+    summary="momentum-us-v1's leaders, only in the more profitable half by gross profit.",
+    grid_axes={"min_rank": (MOMENTUM_US_MIN_RANK,), "stop_atr": (4.0,)},
+    default={"min_rank": MOMENTUM_US_MIN_RANK, "stop_atr": 4.0},
+    describe=lambda p: [
+        *MOMENTUM_US.describe(p),
+        "Only when the company's gross profit over the last four quarters divided by total "
+        "assets, as filed with the SEC before the day, is in the top half of the universe.",
+    ],
+    condition=_quality_momentum_condition,
+    exit_condition=_momentum_us_exit,
+    exit_reason=MOMENTUM_US.exit_reason,
+    exit_rule=MOMENTUM_US.exit_rule,
+    registered_on=REGISTERED,
+)
+
+US_STRATEGIES = [MOMENTUM_US, LOW_VOL_US, EARNINGS_DRIFT_US, QUALITY_MOMENTUM_US]

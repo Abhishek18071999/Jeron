@@ -27,15 +27,17 @@ from app.api import (
     setup,
     stocks,
     strategies,
+    us,
     watchlist,
 )
-from app.api.security import ApiGuard
+from app.api.security import ApiGuard, api_token
 from app.config import get_settings
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Refuses to start on another market's database (decision 0021)."""
+    """Refuses to start on another market's database (decision 0021), and makes the API
+    token when it is kept in a file."""
     from sqlalchemy.orm import Session
 
     from app.db import get_engine
@@ -43,6 +45,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
     with Session(get_engine()) as session:
         check_database(session, get_settings().market)
+    # Make the API token now (when kept in a file), before the health check passes and
+    # the web app, which waits for it, reads the file.
+    api_token(get_settings())
     yield
 
 
@@ -79,3 +84,4 @@ app.include_router(sections.router)
 app.include_router(news.router)
 app.include_router(setup.router)
 app.include_router(strategies.router)
+app.include_router(us.router)

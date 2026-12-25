@@ -2,10 +2,13 @@
 // so the same build works locally and inside Docker Compose.
 export const apiUrl = () => process.env.JERON_API_URL ?? "http://localhost:8000";
 
-// The token the backend requires when JERON_API_TOKEN is set (backend/app/api/security.py).
-// Server-side only: the variable has no NEXT_PUBLIC_ prefix, so it never reaches a bundle.
+import { tokenFrom } from "./api-token";
+
+// The token the backend requires (backend/app/api/security.py): JERON_API_TOKEN, else the
+// file the backend made (lib/api-token.ts). Server-side only: no NEXT_PUBLIC_ prefix, and
+// client components import this module's types alone.
 export function apiHeaders(extra?: Record<string, string>): Record<string, string> {
-  const token = process.env.JERON_API_TOKEN?.trim();
+  const token = tokenFrom("JERON_API_TOKEN", "JERON_API_TOKEN_FILE");
   return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra };
 }
 

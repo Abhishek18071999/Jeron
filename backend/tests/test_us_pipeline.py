@@ -150,12 +150,91 @@ def test_retry_only_when_the_day_has_no_good_report():
     assert calls == [["daily", "--date", "2026-06-02"]] * 2
 
 
-def test_catch_up_backfills_an_empty_database_then_runs_daily():
+def test_catch_up_backfills_an_empty_database_then_runs_daily_and_the_first_backtest():
     calls, run = _recorder()
     at = lambda: datetime(2026, 6, 3, 9, 0, tzinfo=ET)  # noqa: E731
-    ran = us_scheduler.catch_up(run, at, lambda: False, lambda d: None)
-    assert ran == ["backfill", "daily"]
-    assert calls == [["backfill", "--start", "2010-01-01"], ["daily", "--date", "2026-06-02"]]
+    ran = us_scheduler.catch_up(run, at, lambda: False, lambda d: None, lambda: False)
+    assert ran == ["backfill", "daily", "backtest"]
+    assert calls == [
+        ["backfill", "--start", "2010-01-01"],
+        ["daily", "--date", "2026-06-02"],
+        ["backtest"],
+    ]
     calls.clear()
-    assert us_scheduler.catch_up(run, at, lambda: True, lambda d: QualityStatus.PASS) == []
-    assert calls == []
+    done = us_scheduler.catch_up(run, at, lambda: True, lambda d: QualityStatus.PASS, lambda: True)
+    assert done == [] and calls == []
+
+
+def test_watchdog_job_on_trading_days():
+    calls, run = _recorder()
+    us_scheduler.watchdog_job(run, lambda: datetime(2026, 6, 2, 23, 30, tzinfo=ET))
+    us_scheduler.watchdog_job(run, lambda: datetime(2026, 6, 6, 23, 30, tzinfo=ET))
+    assert calls == [["watchdog"]]
+
+
+def test_alerts_job_runs_on_trading_days():
+    calls, run = _recorder()
+    us_scheduler.alerts_job(run, lambda: datetime(2026, 6, 2, 21, 30, tzinfo=ET))
+    us_scheduler.alerts_job(run, lambda: datetime(2026, 6, 6, 21, 30, tzinfo=ET))  # Saturday
+    assert calls == [["alerts"]]
+
+
+def test_us_summary_text():
+    from app.alerts.us_format import FOOTER, summary_text
+
+    assert summary_text({"data": None}).endswith(FOOTER)
+    o = {
+        "data": {
+            "date": "2026-06-02",
+            "status": "warn",
+            "members": 503,
+            "with_bar": 493,
+            "problems": [],
+            "warnings": ["98.0% of the 503 members have a bar"],
+        },
+        "scan": {
+            "date": "2026-06-02",
+            "status": "ok",
+            "universe_size": 490,
+            "rows": [{"symbol": "AAPL", "score": 88.6}, {"symbol": "GM", "score": 89.1}],
+        },
+        "signals": {"date": "2026-06-02", "rows": [{"ticker": "AAPL"}, {"ticker": "KO"}]},
+        "paper": [
+            {
+                "strategy_version": "momentum-us-v1",
+                "equity": 102345.6,
+                "return_pct": 2.3,
+                "open_positions": 4,
+            }
+        ],
+    }
+    text = summary_text(o)
+    assert "2026-06-02 (New York close): data WARN, 493/503" in text
+    assert "Scan: 490 stocks; top: AAPL 89, GM 89" in text
+    assert "Research signals (2): AAPL, KO" in text
+    assert "Paper momentum-us-v1: $102,346 (+2.3%), 4 open" in text
+    assert "₹" not in text and "research only" in text
+    # My real positions (US7): one below its stop, one lot near its long-term date.
+    o["positions"] = [
+        {"symbol": "NVDA", "last_close": 170.5, "stop": 172.0, "action": "sell at the next open"},
+        {"symbol": "AAPL", "last_close": 278.85, "stop": 250.0, "action": "hold"},
+    ]
+    o["tax_soon"] = ["AAPL: 10 shares bought 01 Feb 2024 become long-term on 02 Feb 2026"]
+    text = summary_text(o)
+    assert "⚠ NVDA: closed at $170.50, below the stop $172.00: sell at the next open." in text
+    assert "AAPL: closed" not in text
+    assert "Tax: AAPL: 10 shares bought 01 Feb 2024 become long-term" in text
+
+
+def test_edgar_job_waits_for_a_contact(monkeypatch):
+    from app.config import get_settings
+
+    calls, run = _recorder()
+    monkeypatch.delenv("JERON_US_SEC_USER_AGENT", raising=False)
+    get_settings.cache_clear()
+    assert us_scheduler.edgar_job(run) is None and calls == []
+    monkeypatch.setenv("JERON_US_SEC_USER_AGENT", "Jeron research test@example.com")
+    get_settings.cache_clear()
+    us_scheduler.edgar_job(run)
+    get_settings.cache_clear()
+    assert calls == [["edgar"]]

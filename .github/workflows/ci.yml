@@ -95,6 +95,9 @@ jobs:
           curl -sf localhost:8000/health | tee /dev/stderr | grep -q '"database":"ok"'
           curl -sf localhost:3000 | grep -q 'data-database="connected"'
           curl -sf localhost:3000/settings | grep -q 'Risk and alerts'
+          # No token in .env: the backend made one and the web app reads it, so the
+          # pages above worked and the API is still closed to everything else.
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/settings)" = 401
       - name: API token (backend refuses calls without it, web sends it)
         run: |
           sed -i "s/^JERON_API_TOKEN=.*/JERON_API_TOKEN=ci-token/" .env
@@ -122,10 +125,15 @@ jobs:
           # India's token does not open the US API.
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-token' localhost:8001/instance)" = 401
           # The US instance runs none of India's jobs.
-          ! docker compose --profile us exec -T backend-us python -m app.cli scan
+          ! docker compose --profile us exec -T backend-us python -m app.cli preopen
           docker compose --profile us exec -T backend-us python -m app.cli market | grep -q 'Market: USA'
           # A US instance pointed at India's database refuses it.
           ! docker compose --profile us run --rm -T -e JERON_DATABASE_URL=postgresql+psycopg://jeron:change-me@db:5432/jeron backend-us python -m app.cli market
           docker compose exec -T backend python -m app.cli market | grep -q 'Market: India'
+          # The web app's US pages read the US API with its own token.
+          docker compose --profile us up -d --wait --wait-timeout 300 web
+          for i in $(seq 1 30); do curl -sf localhost:3000/us >/dev/null && break; sleep 2; done
+          curl -sf localhost:3000/us | grep -q 'US market'
+          curl -sf localhost:3000/us/research | grep -q 'Gate T'
       - if: failure()
         run: docker compose --profile us logs

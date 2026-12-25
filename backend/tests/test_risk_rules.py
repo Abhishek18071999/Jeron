@@ -39,6 +39,7 @@ The same rules on my real account, in the trade plan before a real buy
 | equity, peak and drawdown from the journal | test_account_state_from_the_journal |
 | real account: risk % of equity, as the engine sizes | test_real_plan_sizes_on_equity |
 | real account: never more than the cash left | test_real_plan_never_spends_more_than_the_cash |
+| real account: heat and sector are shares of equity | test_real_heat_and_sector_are_of_equity |
 
 Scenarios use the golden-test conventions: signal close 100, ATR 2, stop 96, entry
 zone up to 101.
@@ -537,3 +538,20 @@ def test_account_cash_from_the_journal():
         Decimal("1000000"), [_sale(date(2026, 9, 1), "60000")], [], [_held("80")], TODAY
     )
     assert a.cash == Decimal("1050000.00")
+
+
+def test_real_heat_and_sector_are_of_equity():
+    """After a fall to ₹8 lakh of equity, ₹40,000 of open risk is 5% heat (4% of the
+    ₹10 lakh capital setting), and a sector holding ₹90,000 plus this buy goes over the
+    30% cap of equity, though not of capital (platform-review-v4 follow-up)."""
+    plan = _plan(
+        _account(equity="800000"), open_risk=Decimal("40000"), sector_value=Decimal("90000")
+    )
+    heat = _check(plan, "heat")
+    assert "(now 5.00%)" in heat.detail
+    sector = _check(plan, "sector")
+    assert sector.label == "Sector at most 30% of equity"
+    assert sector.status == "fail"
+    # With equity at the capital setting, the two agree, as before.
+    same = _plan(_account(), open_risk=Decimal("40000"), sector_value=Decimal("90000"))
+    assert "(now 4.00%)" in _check(same, "heat").detail

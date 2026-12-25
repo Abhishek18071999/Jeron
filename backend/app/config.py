@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # The web app sends this as a bearer token (app/api/security.py). Empty: the API
     # takes requests from any local process, as before.
     api_token: str = ""
+    # Where the token is kept when JERON_API_TOKEN is empty: made there on first start,
+    # read by the web app (Docker Compose shares the folder). Empty with no token: the
+    # API is open, for a development run (`uvicorn` by hand).
+    api_token_file: str = ""
     # Host names the API answers to, against DNS rebinding. "backend" is the Docker
     # Compose service name; "testserver" is Starlette's test client. "*" allows any.
     allowed_hosts: str = "localhost,127.0.0.1,backend,testserver"
@@ -104,9 +108,15 @@ class Settings(BaseSettings):
     # The US instance's daily run and its retry (HH:MM, New York time; docs/plans/US1.md).
     us_schedule_daily: str = "18:30"
     us_schedule_daily_retry: str = "22:00"
+    # The US daily summary on Telegram: 21:30 ET is 08:00 IST in winter, 07:00 in summer,
+    # so it arrives in the Indian morning, not at night.
+    us_schedule_alerts: str = "21:30"
     # On start, the US scheduler backfills an empty database and runs a missed daily
     # (app/us_scheduler.py). Off in CI, so the smoke test never downloads history.
     us_catch_up: bool = True
+    # SEC EDGAR asks every client to name itself with a contact ("Name email"). Empty:
+    # EDGAR is off (US6). Set only by Abhishek, in .env.
+    us_sec_user_agent: str = ""
     # Called when the daily run finishes, for an outside monitor that alerts when the
     # ping doesn't come (e.g. a healthchecks.io check URL). Empty: off.
     heartbeat_url: str = ""

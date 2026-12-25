@@ -26,9 +26,11 @@ from app.models import Instrument, JournalEntry, JournalFill, SignalRecord
 from app.portfolio.calc import (
     AccountState,
     Holding,
+    OpenLot,
     PortfolioTotals,
     Sale,
     account_state,
+    open_lots,
     realised_sales,
     totals,
 )
@@ -56,7 +58,9 @@ def _price(value: float) -> Decimal:
     return Decimal(f"{value:.2f}")
 
 
-def holding(check: PositionCheck, view: EntryView, sector: str | None) -> Holding:
+def holding(
+    check: PositionCheck, view: EntryView, sector: str | None, lots: list[OpenLot] | None = None
+) -> Holding:
     pos = view.position
     plan = check.plan
     pnl = None
@@ -96,6 +100,7 @@ def holding(check: PositionCheck, view: EntryView, sector: str | None) -> Holdin
         tier=check.tier.value,
         broker_shares=order[0] if order else None,
         stop_raised_from=raised_from,
+        lots=lots or [],
     )
 
 
@@ -225,12 +230,23 @@ def portfolio(
             )
         ).all()
     )
-    holdings = [holding(c, views[c.entry_id], sectors.get(c.ticker)) for c in p.positions]
+    changes = share_changes_for(session, {c.ticker for c in p.positions})
+    basis = p.data_as_of or p.expected
+    holdings = [
+        holding(
+            c,
+            views[c.entry_id],
+            sectors.get(c.ticker),
+            open_lots(restated(views[c.entry_id].fills, changes.get(c.ticker, []), basis)),
+        )
+        for c in p.positions
+    ]
     as_of = p.data_as_of or p.expected
     capital = Decimal(str(settings.capital))
     sales, first_buys = journal_history(session)
     today = (now or datetime.now(IST)).astimezone(IST).date()
     curve = equity_history(session, capital, today)
+    account = account_state(capital, sales, first_buys, holdings, today, curve.peak)
     return Portfolio(
         day=p.day,
         data_as_of=p.data_as_of,
@@ -247,8 +263,9 @@ def portfolio(
             settings.idle_cash_in_index,
             as_of,
             sales_this_year(session, as_of),
+            equity=account.equity,
         ),
-        account=account_state(capital, sales, first_buys, holdings, today, curve.peak),
+        account=account,
     )
 
 

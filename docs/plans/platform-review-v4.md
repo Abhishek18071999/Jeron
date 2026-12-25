@@ -43,6 +43,26 @@ calendar tests in `tests/test_portfolio_calc.py`.
 
 ## Follow-ups (not built here)
 
+Status on 2026-12-25:
+- **Built:** heat and sector against equity, both in the plan
+  (`app/plan/calc.py`, test `test_real_heat_and_sector_are_of_equity`) and on the
+  Portfolio page (`totals(..., equity=)`). Capital is used only when the journal gives
+  no equity.
+- **Built:** per-lot tax dates (`open_lots`, `Holding.lots`).
+- **Built:** the streamed upload (`tests/test_api_upload.py`).
+- **Built:** the API token is required in Docker Compose. Without `JERON_API_TOKEN`
+  in `.env`, the backend makes a token on first start in `JERON_API_TOKEN_FILE`, on the
+  `api-token` volume. The US backend uses its own `api-token-us` volume.
+  - The web app mounts both volumes read only. It reads the files in
+    `web/src/lib/api-token.ts`, a server-side module: client components import
+    `lib/api.ts` for types alone, and the build puts the reader in no browser chunk.
+  - A token in `.env` still wins.
+  - A run by hand with neither setting stays open, for development, and Setup says so.
+  - Tests: `test_a_token_file_is_made_once_and_then_required`, and a CI check that the
+    API answers 401 with no token in `.env` while the pages load.
+
+The original list:
+
 - Heat and sector % in the plan, and the Portfolio page, against equity rather than
   `JERON_CAPITAL` (the engine's denominators), in one change so the two pages agree.
 - Tax notes use a position's first buy date for every lot; a lot added later turns

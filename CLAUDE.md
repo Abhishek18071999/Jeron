@@ -21,9 +21,47 @@ imports, backups, token, alerts and risk settings. `app/markets/guard.py` and th
 market's database. Never add numbers across markets, never cite one market's evidence
 for the other, and keep India's tests and golden numbers unchanged when touching shared
 code. The US instance runs only `US_COMMANDS`: `market`, `api-token`, `auth-setup`,
-`stop-all`, `resume`, and US1's data commands `lists`, `backfill`, `quality`, `daily`,
-which `app/cli.py` (`_us_command`) dispatches to `app/data/us/pipeline.py`, never to
-NSE's jobs (`docs/plans/US1.md`). The pipeline uses free data:
+`stop-all`, `resume`, US1's data commands `lists`, `backfill`, `quality`, `daily`,
+US2's `scan`, US3's `backtest` and US4's `paper`. `app/cli.py` (`_us_command`)
+dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`).
+- `app/paper/us_job.py` paper-trades each US strategy through India's
+  `update_account` (optional `strategy`, `costs`, `signal_options`), in dollars and New
+  York time with no price bands (`SignalContext` fields, India's by default). Research
+  only on free data.
+- US5 (`docs/plans/US5.md`):
+  - `app/us_overview.py` and `GET /us/overview`, `/us/scan` (`app/api/us.py`, 404
+    outside the US instance);
+  - the US daily summary (`app/alerts/us_format.py`), sent by `alerts` (US) at 21:30 ET;
+  - web: the India | USA `MarketSwitch` and `US_NAV` in `src/components/nav.tsx`; the
+    pages `/us`, `/us/stocks` and `/us/research` read the US API through
+    `src/lib/us.ts` (`JERON_API_URL_US`, `JERON_US_API_TOKEN`);
+  - `src/lib/us-format.ts` holds `usd` and `usSession`, the clock in New York and IST;
+  - India's search and palette are shown only on India's pages (`IndiaOnly`).
+- US6 (`docs/plans/US6.md`): SEC EDGAR in `app/data/us/edgar.py` (pure; acceptance
+  times read as New York time, checked by `implausible_acceptances`) and
+  `edgar_job.py`. Tables `us_filings` and `us_facts`; first report kept, point in time.
+  It is off until `JERON_US_SEC_USER_AGENT` is set. It feeds
+  `earnings-drift-us-v1` (8-K item 2.02 reaction days through `MarketInputs.results`)
+  and `quality-momentum-us-v1` (`Market.gp_rank`, None for India). Strategies without
+  their inputs are skipped by the US jobs.
+- US7 (`docs/plans/US7.md`): `app/journal/ibkr.py` reads Interactive Brokers Flex
+  Query trades, imported through `importer.import_trades` (shared with Zerodha's
+  `import_tradebook`) by `tradebook FILE` in the US instance. `app/portfolio/us_tax.py`
+  is the Indian-resident tax view (24-month lots, LRS, TCS, Schedule FA, US estate
+  tax). `us_service.py` and `GET /us/portfolio` give positions restated through Yahoo
+  splits, with the stop flag; web `/us/portfolio`.
+- US8 (`docs/plans/US8.md`): `watchdog` (US) at 23:30 ET (one `us-late:` alert when
+  the session has no report); the US daily pings the US heartbeat; `/us/overview`
+  carries the `backups-us` health; the US catch-up runs the first `backtest`;
+  `docs/runbook.md` has a US section.
+- `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
+  volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
+  against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after
+  the quality report.
+- `app/backtest/us_job.py` builds the US `Market` from the US database and saves each US
+  strategy's walk-forward with `save_evaluation`, plus `summary.gate_t` against SPY
+  (stored by the pipeline as a benchmark instrument, with the T-bill rate ^IRX). Runs
+  are never live-eligible on free data. The pipeline uses free data:
 - Nasdaq Trader's symbol directory for exchanges (`app/data/us/listings.py`);
 - S&P 500 membership from Wikipedia, stored append-only in `index_memberships`;
 - Yahoo bars stored raw (source `yahoo`) with splits and dividends;
@@ -313,8 +351,10 @@ behaviour by adding a version, not by editing what a stored row meant.
     is a CLI command in its own process. `GET /setup` (`app/api/setup.py`) says what is
     done, running, or needs the owner.
   - `app/api/` routes; `security.py` (the Host check against DNS rebinding and the
-    `JERON_API_TOKEN` bearer token on every route but `/health`; the web app sends it,
-    `web/src/lib/api.ts` `apiHeaders`; `tests/test_api_security.py` walks every route);
+    `JERON_API_TOKEN` bearer token on every route but `/health`; without one in `.env`,
+    Compose's backend makes it in `JERON_API_TOKEN_FILE` on the `api-token` volume; the web
+    app sends it, `web/src/lib/api.ts` `apiHeaders` through the server-side
+    `lib/api-token.ts`; `tests/test_api_security.py` walks every route);
     `market.py` serves `/market/mood`, `portfolio.py` `/portfolio`;
     `analytics.py` serves `/analytics/compare` and `/analytics/weekly`;
     `stocks.py` `/stocks/ranked` (the latest scan, by industry), `plan.py`, `watchlist.py`;
@@ -369,7 +409,9 @@ behaviour by adding a version, not by editing what a stored row meant.
   `/setup` shows the autopilot and takes uploads (`src/app/setup/actions.ts`).
   Ctrl+K opens the command palette (`src/components/command-palette.tsx`); the trade
   plan form recalculates through the read-only `/api/plan` route handler.
-  Login (password + TOTP, decision 0012): `src/proxy.ts` guards every route,
+  Login (password + TOTP, decision 0012): `src/proxy.ts` guards every route (and sets
+  the Content Security Policy with a per-request script nonce, `src/lib/csp.ts`; every
+  page renders per request, the root layout awaits `connection()`),
   `src/lib/auth.ts`, `src/app/login/`; `/settings` changes risk and alert settings.
   Today opens with the decision strip (regime, heat, candidates, data status), then the
   morning briefing (`src/lib/briefing.ts`, ticks in `src/components/briefing.tsx`), and has

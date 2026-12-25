@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import cli
@@ -189,6 +189,9 @@ def session(monkeypatch):
     with Session(get_engine()) as s:
         check_database(s, Market.US)
         yield s
+    # Leave the test database unmarked: other tests (the migrations) run as India.
+    with get_engine().begin() as conn:
+        conn.execute(text("DELETE FROM market_marker"))
     get_engine().dispose()
     get_settings.cache_clear()
     get_engine.cache_clear()
@@ -300,7 +303,210 @@ def test_the_us_cli_runs_the_us_pipeline(session, monkeypatch, capsys):
     assert "2015-02-23: FAIL (1/3)" in out and "2015-03-02: WARN (2/2)" in out
     assert all("nse" not in u for u in net.urls)
     # India's jobs still refuse to run here.
-    assert cli.main(["scan"]) == 2
+    assert cli.main(["preopen"]) == 2
     # The kill switch works in the US instance, in its own database.
     assert cli.main(["stop-all", "--reason", "testing the US switch"]) == 0
     assert cli.main(["resume"]) == 0
+
+
+def test_the_us_scan_scores_the_members_and_blocks_a_bad_day(session, monkeypatch):
+    from app.models import ScanResult, ScanRun
+    from app.scan import us_job
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 4), _log(lines))
+    pipeline.daily(session, net.get, date(2015, 3, 4), date(2015, 3, 4), _log(lines))
+    # The test data is 10 sessions and thin: let the universe rules pass it.
+    monkeypatch.setattr(us_job, "MIN_HISTORY", 3)
+    monkeypatch.setattr(us_job, "MIN_MEDIAN_DOLLAR_VOLUME", Decimal(0))
+    out = us_job.run_us_scan(session, date(2015, 3, 4), log=_log(lines))
+    assert out.status == "ok" and out.universe_size == 2
+    run = session.get(ScanRun, out.run_id)
+    assert run is not None and run.score_version == "tech-us-v1"
+    assert run.details["benchmark"] == "S&P 500 TR"
+    rows = session.scalars(select(ScanResult).where(ScanResult.run_id == out.run_id)).all()
+    assert {r.symbol for r in rows} == {"AAA", "BBB"} and sorted(r.rank for r in rows) == [1, 2]
+    # A day with no quality report is stored as blocked, saying why.
+    blocked = us_job.run_us_scan(session, date(2015, 3, 5))
+    assert blocked.status == "blocked" and "no data-quality report" in blocked.reasons[0]
+
+
+def test_us_backtests_need_enough_history(session):
+    from app.backtest.us_job import load_us_market, run_us_backtests
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.backfill(session, net.get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines))
+    market = load_us_market(session, DAYS[0], DAYS[-1])
+    assert set(market.symbols) >= {"AAA", "BBB"} and len(market.days) == len(DAYS)
+    assert run_us_backtests(session, DAYS[0], DAYS[-1], 100_000.0, log=_log(lines)) == []
+    assert any("No US backtest" in line for line in lines)
+
+
+def test_us_backtests_are_saved_labelled_and_never_live_eligible(session):
+    from app.backtest.market import build_market
+    from app.backtest.us_job import run_us_backtests
+    from app.models import BacktestRun
+    from tests.test_backtest_walkforward import synthetic_inputs
+
+    market = build_market(synthetic_inputs(n_days=1300, n_stocks=30))
+    runs = run_us_backtests(session, market.days[0], market.days[-1], 100_000.0, market=market)
+    assert [r.strategy_version for r in runs] == ["momentum-us-v1", "low-vol-us-v1"]
+    for run in session.scalars(select(BacktestRun)):
+        assert run.summary["market"] == "us" and "research only" in run.summary["label"]
+        assert run.live_eligible is False and run.summary["live_eligible"] is False
+        gate = run.summary["gate_t"]
+        assert gate["passed"] is None and "no SPY" in gate["note"]  # no SPY stored here
+        assert gate["strategy_after_tax"] <= gate["strategy_pre_tax"] + 1e-6
+
+
+def test_us_paper_accounts_trade_in_dollars_and_research_only(session):
+    from app.backtest.market import build_market
+    from app.backtest.us_job import run_us_backtests
+    from app.models import PaperAccount, ScanRun, SignalRecord
+    from app.paper.us_job import run_us_paper
+    from tests.test_backtest_walkforward import synthetic_inputs
+
+    market = build_market(synthetic_inputs(n_days=1300, n_stocks=30))
+    day = market.days[-1]
+    # No US scan for the day: blocked.
+    assert run_us_paper(session, day, market=market).status == "blocked"
+    run_us_backtests(session, market.days[0], day, 100_000.0, market=market)
+    first = market.days[-260]
+    for d in (first, day):
+        session.add(ScanRun(trade_date=d, score_version="tech-us-v1", status="ok", details={}))
+    session.commit()
+    out = run_us_paper(session, first, market=market)
+    assert out.status == "ok"
+    opened = {a.strategy_key for a in out.accounts if a.status == "ok"}
+    assert opened == {"momentum-us", "low-vol-us"}
+    # The two that need SEC EDGAR have no backtest without it.
+    waiting = {a.strategy_key for a in out.accounts if a.status == "no_backtest"}
+    assert waiting == {"earnings-drift-us", "quality-momentum-us"}
+    accounts = session.scalars(select(PaperAccount)).all()
+    assert len(accounts) == 2 and not any(a.live_eligible for a in accounts)
+    later = run_us_paper(session, day, market=market)
+    assert later.status == "ok"
+    signals = session.scalars(select(SignalRecord)).all()
+    assert signals, "the replay should issue signals over 260 sessions"
+    for s in signals:
+        assert s.research_only
+        assert "$" in s.payload["stop"]["reason"] and "₹" not in json.dumps(s.payload)
+        assert "upper circuit" not in s.payload["invalidation"]
+        assert s.payload["data_as_of"].endswith("16:00:00-05:00") or s.payload[
+            "data_as_of"
+        ].endswith("16:00:00-04:00")
+
+
+def test_us_overview_api_and_summary(session, monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.scan import us_job
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 4), _log(lines))
+    pipeline.daily(session, net.get, date(2015, 3, 4), date(2015, 3, 4), _log(lines))
+    monkeypatch.setattr(us_job, "MIN_HISTORY", 3)
+    monkeypatch.setattr(us_job, "MIN_MEDIAN_DOLLAR_VOLUME", Decimal(0))
+    us_job.run_us_scan(session, date(2015, 3, 4))
+    monkeypatch.delenv("JERON_API_TOKEN", raising=False)
+    client = TestClient(app)
+    body = client.get("/us/overview").json()
+    assert body["market"] == "us" and body["instance"]["currency"] == "USD"
+    assert body["data"]["date"] == "2015-03-04" and body["data"]["status"] == "pass"
+    assert [r["symbol"] for r in body["scan"]["rows"]] and body["scan"]["universe_size"] == 2
+    assert "S&P 500 fund" in body["baseline"]
+    assert client.get("/us/scan").json()["date"] == "2015-03-04"
+    # No alert channel set up: the summary is printed, not sent.
+    assert cli.main(["alerts"]) == 0
+    assert "Jeron USA" in capsys.readouterr().out
+    # India's API never answers the US views.
+    monkeypatch.setenv("JERON_MARKET", "in")
+    get_settings.cache_clear()
+    assert client.get("/us/overview").status_code == 404
+
+
+def test_edgar_is_off_without_a_contact_and_loads_once_with_one(session, monkeypatch, capsys):
+    from app.data.us import edgar
+    from app.data.us.edgar_job import load_edgar
+    from app.models import UsFact, UsFiling
+    from tests.test_us_edgar import FACTS, SUBMISSIONS, TICKERS
+
+    monkeypatch.delenv("JERON_US_SEC_USER_AGENT", raising=False)
+    get_settings.cache_clear()
+    assert cli.main(["edgar"]) == 2
+    assert "JERON_US_SEC_USER_AGENT" in capsys.readouterr().out
+
+    pages = {
+        edgar.TICKERS_URL: TICKERS,
+        edgar.SUBMISSIONS_URL.format(cik=320193): SUBMISSIONS,
+        edgar.FACTS_URL.format(cik=320193): FACTS,
+    }
+
+    def get(url, params=None):
+        from app.data.http import NotPublishedError
+
+        if url not in pages:
+            raise NotPublishedError(url)
+        return json.dumps(pages[url]).encode()
+
+    lines: list[str] = []
+    out = load_edgar(session, get, ["AAPL", "ZZZZ"], lines.append)
+    assert out["filings"] == 2 and out["unknown"] == ["ZZZZ"] and not out["implausible"]
+    load_edgar(session, get, ["AAPL"], lines.append)  # again: nothing new
+    assert len(session.scalars(select(UsFiling)).all()) == 2
+    facts = session.scalars(select(UsFact).where(UsFact.name == "gross_profit")).all()
+    q3 = [f for f in facts if f.end == date(2025, 9, 30)]
+    assert len(q3) == 1 and q3[0].value == Decimal("100.00")
+
+
+def test_ibkr_import_and_the_us_portfolio_through_a_split(session):
+    from app.journal.importer import import_ibkr
+    from app.models import JournalEntry
+    from app.portfolio.us_service import us_portfolio
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.backfill(session, net.get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines))
+    flex = (
+        '"AssetClass","CurrencyPrimary","Symbol","TradeID","TradeDate","Buy/Sell","Quantity",'
+        '"TradePrice","IBCommission"\n'
+        '"STK","USD","AAA","7001","20150226","BUY","10","100","-1"\n'
+    )
+    first = import_ibkr(session, flex)
+    assert (first.added, first.new_entries, first.problems) == (1, 1, [])
+    assert import_ibkr(session, flex).already == 1  # the same file again adds nothing
+    # Bought 10 at 100 before the 2-for-1 split of 3 March: 20 shares at 50 today.
+    view = us_portfolio(session, date(2015, 3, 6))
+    (pos,) = view["positions"]
+    assert pos["shares"] == 20 and pos["avg_entry"] == pytest.approx(50.0)
+    assert pos["last_close"] == pytest.approx(51.0) and pos["action"] == "hold"
+    assert view["lots"][0]["shares"] == 20 and view["lots"][0]["days_left"] > 600
+    assert any("Schedule FA" in n for n in view["notes"])
+    entry = session.scalars(select(JournalEntry)).one()
+    entry.stop = Decimal("52")
+    session.commit()
+    (pos,) = us_portfolio(session, date(2015, 3, 6))["positions"]
+    assert pos["action"].startswith("sell at the next open")
+
+
+def test_us_watchdog_says_when_the_day_has_no_report(session, monkeypatch, capsys):
+    from datetime import datetime as dt
+
+    from app.enums import QualityStatus as Q
+    from app.models import DataQualityReport
+
+    class Frozen(dt):
+        @classmethod
+        def now(cls, tz=None):  # 2026-06-02 23:30 New York, a Tuesday
+            return dt(2026, 6, 2, 23, 30, tzinfo=pipeline.ET).astimezone(tz)
+
+    monkeypatch.setattr(cli, "datetime", Frozen)
+    assert cli.main(["watchdog"]) == 1
+    assert "no data report for 2026-06-02" in capsys.readouterr().out
+    session.add(DataQualityReport(trade_date=date(2026, 6, 2), status=Q.PASS, details={}))
+    session.commit()
+    assert cli.main(["watchdog"]) == 0

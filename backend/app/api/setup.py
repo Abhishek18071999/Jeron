@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import autopilot
+from app.api.security import api_token
 from app.backtest.strategies import COMBINED, STRATEGIES, Combined, Strategy
 from app.backups import BackupStatus, configured_status
 from app.calendar.nse import TradingCalendar
@@ -279,17 +280,23 @@ def setup_view(session: SessionDep) -> SetupView:
         )
     )
 
+    token = api_token(settings)
     steps.append(
         Step(
             key="api_token",
             title="API token",
-            state="done" if settings.api_token else "you",
-            detail="The backend answers only the web app, which sends the API token."
-            if settings.api_token
+            state="done" if token else "you",
+            detail="The backend answers only the web app, which sends the API token"
+            + (
+                "."
+                if settings.api_token
+                else " (made on first start, kept in a file only the two share)."
+            )
+            if token
             else "No API token: any program on this computer can read and change your "
             "journal through the backend.",
             todo=[]
-            if settings.api_token
+            if token
             else [
                 "Run `docker compose exec backend python -m app.cli api-token` and put the "
                 "JERON_API_TOKEN line it prints in .env.",
@@ -376,15 +383,27 @@ async def upload(name: str, request: Request) -> dict[str, Any]:
     clean = Path(name).name
     if not clean or clean.startswith(".") or Path(clean).suffix.lower() not in autopilot.IMPORTABLE:
         raise HTTPException(422, "Upload a .csv, .json or .zip file.")
-    body = await request.body()
-    if not body:
-        raise HTTPException(422, f"{clean} is empty.")
-    if len(body) > MAX_UPLOAD:
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD:
         raise HTTPException(413, f"{clean} is over {MAX_UPLOAD // 2**20} MB.")
     folder = autopilot.imports_dir()
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / clean
     tmp = folder / f".upload-{clean}"
-    tmp.write_bytes(body)
+    # Streamed to disk, stopping as soon as the size passes the limit, so an oversized
+    # upload never sits in memory (platform-review-v4 follow-up).
+    size = 0
+    try:
+        with tmp.open("wb") as out:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_UPLOAD:
+                    raise HTTPException(413, f"{clean} is over {MAX_UPLOAD // 2**20} MB.")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(422, f"{clean} is empty.")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     tmp.replace(target)
     return {"saved": clean, "imports": autopilot.imports_status()}

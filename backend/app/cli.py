@@ -90,7 +90,7 @@ from app.fundamentals.job import (
 from app.journal.importer import import_tradebook
 from app.markets import Market
 from app.markets.guard import MarketMismatchError, check_database
-from app.models import Alert, DailyBar, StrategyProposal
+from app.models import Alert, DailyBar, DataQualityReport, StrategyProposal
 from app.news.deepseek import LabellerError
 from app.news.job import (
     api_error_message,
@@ -179,12 +179,29 @@ def _notify(session: Session, key: str, text: str, subject: str, now: datetime) 
     return _send(session, channels, key, "halt", text, subject, AlertOutcome(None, "ok"), now)
 
 
-US_DATA_COMMANDS = ("market", "lists", "backfill", "quality", "daily")
+US_DATA_COMMANDS = (
+    "market",
+    "lists",
+    "backfill",
+    "quality",
+    "daily",
+    "scan",
+    "backtest",
+    "paper",
+    "alerts",
+    "edgar",
+    "tradebook",
+    "watchdog",
+)
 
 
 def _us_command(args: argparse.Namespace, session: Session) -> int:
-    """`lists`, `backfill`, `quality` and `daily` for the US instance (decision 0021)."""
+    """The US instance's jobs (decision 0021): `market`, US1's `lists`, `backfill`,
+    `quality` and `daily`, US2's `scan`, US3's `backtest`, US4's `paper` and US5's
+    `alerts` (the daily summary)."""
     from app.data.us import pipeline as us
+    from app.paper.us_job import run_us_paper
+    from app.scan.us_job import run_us_scan
 
     profile = get_settings().profile
     if args.command == "market":
@@ -209,8 +226,137 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
         us.backfill(session, get, args.start, args.end or today, today, _log)
         return 0
     if args.command == "daily":
+        # Data and the quality report, then the scan (blocked on a FAILed day).
         day = args.date or us.session_for(now, calendar)
-        return 1 if us.daily(session, get, day, today, _log) == QualityStatus.FAIL else 0
+        status = us.daily(session, get, day, today, _log)
+        agent = get_settings().us_sec_user_agent.strip()
+        if agent:
+            # The day's 8-K/10-Q/10-K list for the members (US6); facts weekly.
+            from app.data.us.edgar_job import load_edgar, sec_fetcher
+
+            load_edgar(
+                session, sec_fetcher(agent).get, us.members_on(session, day), _log, facts=False
+            )
+        if run_us_scan(session, day, log=_log).status == "ok":
+            run_us_paper(session, day, log=_log)
+        if status != QualityStatus.FAIL:
+            # The outside monitor's ping (US8): the US instance's own JERON_HEARTBEAT_URL.
+            ping_heartbeat(get_settings().heartbeat_url, log=_log)
+        return 1 if status == QualityStatus.FAIL else 0
+    if args.command == "watchdog":
+        # The US dead-man's switch (US8): one alert when the newest session whose data
+        # should be ready has no quality report.
+        day = us.session_for(now, calendar)
+        if session.scalar(select(DataQualityReport.id).where(DataQualityReport.trade_date == day)):
+            _log(f"US data for {day} is in: nothing to say.")
+            return 0
+        text = (
+            f"Jeron USA: no data report for {day} yet. The daily run at 18:30 New York and "
+            "its 22:00 retry did not finish: check that the US instance is running "
+            "(docker compose --profile us ps) and its scheduler's log."
+        )
+        channels = channels_from(effective_settings(session))
+        if not channels:
+            _log(NOT_SET_UP)
+            _log(text)
+            return 1
+        outcome = AlertOutcome(day, "ok")
+        _send(
+            session,
+            channels,
+            f"us-late:{day}",
+            "late",
+            text,
+            f"Jeron USA: no data for {day}",
+            outcome,
+            now,
+            day,
+        )
+        _log(text)
+        return 1
+    if args.command == "scan":
+        day = args.date or us.session_for(now, calendar)
+        return 0 if run_us_scan(session, day, log=_log).status == "ok" else 1
+    if args.command == "paper":
+        day = args.date or us.session_for(now, calendar)
+        return 0 if run_us_paper(session, day, log=_log).status == "ok" else 1
+    if args.command == "tradebook":
+        # The US account's trades: an Interactive Brokers Flex Query CSV (US7).
+        from app.journal.importer import import_ibkr
+
+        result = import_ibkr(session, Path(args.file).read_text())
+        _log(
+            f"Imported {result.added} fills ({result.already} already there, "
+            f"{result.new_entries} new entries, {result.to_signals} matched to signals)"
+        )
+        for label, count in result.skipped.items():
+            _log(f"  skipped {count} rows: {label}")
+        for problem in result.problems:
+            _log(f"  ! {problem}")
+        return 0 if not result.problems else 1
+    if args.command == "edgar":
+        # SEC EDGAR filings and facts for every S&P 500 member since 2011 (US6). Off
+        # until Abhishek gives a contact for the SEC's User-Agent rule.
+        from app.data.us.edgar_job import NOT_SET, load_edgar, sec_fetcher
+
+        agent = get_settings().us_sec_user_agent.strip()
+        if not agent:
+            _log(NOT_SET)
+            return 2
+        symbols = set(us.member_spans(session))
+        load_edgar(session, sec_fetcher(agent).get, symbols, _log, facts=not args.filings_only)
+        return 0
+    if args.command == "alerts":
+        # The US daily summary (US5), once per day to the US instance's own channels.
+        from app.alerts.us_format import summary_text
+        from app.us_overview import overview, summary_day
+
+        day = args.date or summary_day(session)
+        if day is None:
+            _log("No US data yet: nothing to summarise.")
+            return 1
+        from app.portfolio.us_service import us_portfolio
+
+        view = overview(session)
+        held = us_portfolio(session)  # my real US positions (US7)
+        view["positions"], view["tax_soon"] = held["positions"], held["tax_soon"]
+        text = summary_text(view)
+        channels = channels_from(effective_settings(session))
+        if not channels:
+            _log(NOT_SET_UP)
+            _log(text)
+            return 0
+        outcome = AlertOutcome(day, "ok")
+        alert = _send(
+            session,
+            channels,
+            f"us-digest:{day}",
+            "digest",
+            text,
+            f"Jeron USA {day}",
+            outcome,
+            now,
+            day,
+        )
+        _log(
+            f"US summary for {day}: {alert.status}"
+            + (" (already sent)" if outcome.already_sent else "")
+        )
+        return 0 if alert.status == "sent" else 1
+    if args.command == "backtest":
+        # The US strategies (strategies_us.US_STRATEGIES) on the US database (US3).
+        from app.backtest.us_job import run_us_backtests
+
+        if args.strategy:
+            _log("The US instance tests every US strategy; --strategy is for India's.")
+        runs = run_us_backtests(
+            session,
+            args.start or date(2010, 1, 1),
+            args.end or today,
+            get_settings().capital,
+            log=_log,
+        )
+        return 0 if runs else 1
     # quality: every stored day in the range (default: the newest stored day).
     newest = session.scalar(
         select(func.max(DailyBar.trade_date)).where(DailyBar.source == us.SOURCE)
@@ -477,6 +623,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("auth-setup", help="make the web login's password hash and TOTP secret")
     sub.add_parser("api-token", help="make the token the web app sends the API")
     sub.add_parser("market", help="which market this instance serves, and its database's mark")
+    p = sub.add_parser("edgar", help="US instance: SEC EDGAR filings and XBRL facts (US6)")
+    p.add_argument("--filings-only", action="store_true", help="8-K/10-Q/10-K list only")
 
     args = parser.parse_args(argv)
     profile = get_settings().profile

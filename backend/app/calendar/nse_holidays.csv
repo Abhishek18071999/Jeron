@@ -2,7 +2,8 @@
 # kind: holiday = weekday with no trading; special_session = weekend day with trading.
 # verified: "no" means entered from memory and not yet checked against the NSE holiday
 # circular. M1 checks past years against bhavcopy dates; future years must be checked
-# against the circular before the scanner relies on them.
+# against the circular before the scanner relies on them. 2027: NSE circular
+# NSE/CMTR/78111 (173/2026) of 22 December 2026; its nine weekend holidays need no row.
 date,kind,description,verified
 2025-02-26,holiday,Mahashivratri,no
 2025-03-14,holiday,Holi,no
@@ -36,3 +37,13 @@ date,kind,description,verified
 2026-11-24,holiday,Prakash Gurpurb Sri Guru Nanak Dev,no
 2026-12-25,holiday,Christmas,no
 2026-02-01,special_session,Union Budget (Sunday),yes
+2027-01-26,holiday,Republic Day,yes
+2027-03-10,holiday,Id-Ul-Fitr (Ramadan Eid),yes
+2027-03-22,holiday,Holi,yes
+2027-03-26,holiday,Good Friday,yes
+2027-04-14,holiday,Dr. Baba Saheb Ambedkar Jayanti,yes
+2027-04-15,holiday,Shri Ram Navami,yes
+2027-04-19,holiday,Shri Mahavir Jayanti,yes
+2027-05-17,holiday,Bakri Id,yes
+2027-06-16,holiday,Muharram,yes
+2027-10-29,holiday,Diwali Laxmi Pujan (muhurat session held separately),yes

@@ -150,3 +150,48 @@ at the broker for every open position (the pre-open check lists them), and a cop
 the backups off the laptop (the drill above). A small cloud VM would add a running
 pre-open check and alerts while the laptop is off. Worth it once real money is at the
 "full capital" stage (spec section 7), not before.
+
+## The US instance (decision 0021)
+
+The US is a second Jeron beside India's, with its own database and services. Nothing
+below touches India's.
+
+- **Start and stop.** `docker compose --profile us up -d` starts `db-us`,
+  `backend-us`, `scheduler-us` and `backup-us`. `docker compose --profile us stop db-us
+  backend-us scheduler-us backup-us` stops them. India's services are untouched either
+  way. `docker compose exec backend-us python -m app.cli market` says which market and
+  database it runs on.
+- **First start.** The US scheduler backfills prices from 2010 (about 30 minutes on
+  free data, longer when Yahoo throttles). It then runs the daily job and the first US
+  backtests, and paper trading follows the next evening. The US Today page
+  (`/us`) shows progress.
+- **Schedule, New York time.**
+  - `daily` at 18:30, with a retry at 22:00;
+  - the summary at 21:30 (08:00 IST in winter, 07:00 in summer);
+  - the watchdog at 23:30 (an alert "no data report" when both runs failed);
+  - SEC EDGAR on Saturdays at 10:00, once `JERON_US_SEC_USER_AGENT` is set.
+- **Kill switch.** `docker compose exec backend-us python -m app.cli stop-all --reason
+  "..."` stops US signals only. India's kill switch is separate.
+- **No US data report (the 23:30 alert).**
+  1. `docker compose --profile us ps`: are `backend-us` and `scheduler-us` up?
+  2. `docker compose logs --tail 200 scheduler-us`: Yahoo throttling (HTTP 429) clears
+     with time.
+  3. Run it by hand: `docker compose exec backend-us python -m app.cli daily`.
+- **A US data report FAILs.** Below 95% of S&P 500 members have a price, or the S&P
+  500 or VIX close is missing; the scan does not run. The report lists the missing
+  tickers (`/us`). A WARN at about 98% is normal on free data: members taken over since
+  have no Yahoo history.
+- **The US Telegram chat.** The US instance's alerts use `JERON_US_TELEGRAM_BOT_TOKEN`
+  and `JERON_US_TELEGRAM_CHAT_ID` in `.env`, separate from India's, so a US message is
+  never read as an India one. Test: `docker compose exec backend-us python -m app.cli
+  alerts`.
+- **Importing your US trades.** Save an Interactive Brokers Flex Query of trades as CSV
+  and run `docker compose exec backend-us python -m app.cli tradebook /imports/<file>.csv`
+  (the file goes in `imports-us/`). A re-import adds nothing.
+- **Backups.** `backup-us` writes `jeron_us` dumps nightly into `backups-us/` (or
+  `JERON_US_BACKUP_DIR`), and test-restores the newest weekly, as India's does. The
+  restore drill is India's with `db-us` and `jeron_us`:
+  `docker compose --profile us exec -T db-us pg_restore -U jeron -d jeron_us --clean --if-exists < backups-us/jeron-YYYY-MM-DD.dump`
+  (the dumps are named `jeron-...` in both folders; the folder says which market).
+- **Heartbeat.** Set `JERON_US_HEARTBEAT_URL` to a second outside check. It is pinged
+  after each US daily run that isn't a FAIL.

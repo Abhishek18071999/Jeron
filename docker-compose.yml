@@ -3,8 +3,11 @@
 x-backend-env: &backend-env
   JERON_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jeron}:${POSTGRES_PASSWORD:-jeron}@db:5432/${POSTGRES_DB:-jeron}
   JERON_CORS_ORIGINS: http://localhost:3000
-  # The web app's token for the API (app/api/security.py); .env only.
+  # The web app's token for the API (app/api/security.py); .env only. Without one, the
+  # backend makes a token in this file on first start and the web app reads it there
+  # (the api-token volume, shared by the two only), so the API is never left open.
   JERON_API_TOKEN: ${JERON_API_TOKEN:-}
+  JERON_API_TOKEN_FILE: /run/jeron-token/api-token
   JERON_DATA_DIR: /data
   JERON_IMPORTS_DIR: /imports
   JERON_CAPITAL: ${JERON_CAPITAL:-1000000}
@@ -81,6 +84,7 @@ services:
       # them on the Setup page: the scheduler imports them (app/autopilot.py).
       - ./imports:/imports
       - ${JERON_BACKUP_DIR:-./backups}:/backups:ro
+      - api-token:/run/jeron-token
     depends_on:
       db:
         condition: service_healthy
@@ -114,11 +118,21 @@ services:
     build: ./web
     environment:
       JERON_API_URL: http://backend:8000
+      # The US instance's API (decision 0021): the US pages read it, never India's.
+      # Unreachable when the `us` profile isn't running; the US pages say so.
+      JERON_API_URL_US: http://backend-us:8000
+      JERON_US_API_TOKEN: ${JERON_US_API_TOKEN:-}
+      JERON_US_API_TOKEN_FILE: /run/jeron-token-us/api-token
       # The login (make these with `python -m app.cli auth-setup`; .env only).
       JERON_LOGIN_PASSWORD_HASH: ${JERON_LOGIN_PASSWORD_HASH:-}
       JERON_LOGIN_TOTP_SECRET: ${JERON_LOGIN_TOTP_SECRET:-}
       JERON_LOGIN_DISABLED: ${JERON_LOGIN_DISABLED:-false}
       JERON_API_TOKEN: ${JERON_API_TOKEN:-}
+      # The tokens the backends made (when .env has none): read only, server side.
+      JERON_API_TOKEN_FILE: /run/jeron-token/api-token
+    volumes:
+      - api-token:/run/jeron-token:ro
+      - api-token-us:/run/jeron-token-us:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -196,11 +210,15 @@ services:
       # The US daily run and its retry, New York time (docs/plans/US1.md).
       JERON_US_SCHEDULE_DAILY: ${JERON_US_SCHEDULE_DAILY:-18:30}
       JERON_US_SCHEDULE_DAILY_RETRY: ${JERON_US_SCHEDULE_DAILY_RETRY:-22:00}
+      JERON_US_SCHEDULE_ALERTS: ${JERON_US_SCHEDULE_ALERTS:-21:30}
       JERON_US_CATCH_UP: ${JERON_US_CATCH_UP:-true}
+      JERON_US_SEC_USER_AGENT: ${JERON_US_SEC_USER_AGENT:-}
     volumes:
       - marketdata-us:/data
       - ./imports-us:/imports
       - ${JERON_US_BACKUP_DIR:-./backups-us}:/backups:ro
+      # Its own token volume: India's token never opens the US API.
+      - api-token-us:/run/jeron-token
     depends_on:
       db-us:
         condition: service_healthy
@@ -250,5 +268,7 @@ services:
 volumes:
   pgdata:
   marketdata:
+  api-token:
   pgdata-us:
   marketdata-us:
+  api-token-us:

@@ -11,10 +11,12 @@ from app.calendar.nyse import nyse_calendar
 from app.markets.profile import Market, MarketProfile
 
 # The login and API secrets, the kill switch, `market` (what this instance is), and
-# US1's data commands, dispatched to the US pipeline by `app.cli`.
+# US1's data commands, US2's scan, US3's backtests and US4's paper trading, dispatched
+# to the US jobs by `app.cli`.
 US_COMMANDS = frozenset(
     {"auth-setup", "api-token", "stop-all", "resume", "market"}
-    | {"lists", "backfill", "quality", "daily"}
+    | {"lists", "backfill", "quality", "daily", "scan", "backtest", "paper", "alerts"}
+    | {"edgar", "tradebook", "watchdog"}
 )
 
 US = MarketProfile(

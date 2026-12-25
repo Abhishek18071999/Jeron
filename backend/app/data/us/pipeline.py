@@ -45,7 +45,16 @@ Log = Callable[[str], None]
 SOURCE = "yahoo"
 LISTS_SOURCE = "us_lists"
 INDEX_NAME = "S&P 500"
-INDEX_TICKERS = {"S&P 500": "^GSPC", "S&P 500 TR": "^SP500TR", "VIX": "^VIX"}
+INDEX_TICKERS = {
+    "S&P 500": "^GSPC",
+    "S&P 500 TR": "^SP500TR",
+    "VIX": "^VIX",
+    # The 13-week T-bill rate (% a year): what idle cash earns in Gate T's SPY line.
+    "T-bill 13w": "^IRX",
+}
+# Instruments that are not index members but are needed: SPY, with its dividends, is
+# Gate T's benchmark (docs/plans/us-strategies-v1.md).
+BENCHMARK_SYMBOLS = ("SPY",)
 SINCE = date(2011, 1, 1)
 LOOKBACK_DAYS = 10
 LISTS_MAX_AGE_DAYS = 6
@@ -212,7 +221,7 @@ def refresh_lists(session: Session, get: Get, today: date, log: Log) -> dict[str
     current = parse_current(get(WIKI_CURRENT, None).decode())
     changes, unread = parse_changes(get(WIKI_CHANGES, None).decode())
     membership = rebuild({c.symbol for c in current}, changes, SINCE, load_renames())
-    ids = us_instrument_ids(session, membership.intervals, listings)
+    ids = us_instrument_ids(session, set(membership.intervals) | set(BENCHMARK_SYMBOLS), listings)
     for c in current:
         session.execute(
             update(Instrument)
@@ -379,7 +388,7 @@ def backfill(
     """Prices, actions and index closes for every member since 2011."""
     if lists_age(session, today) is None:
         refresh_lists(session, get, today, log)
-    spans = member_spans(session)
+    spans = member_spans(session) | {s: [] for s in BENCHMARK_SYMBOLS}
     log(f"Backfill {start} to {end}: {len(spans)} tickers and {len(INDEX_TICKERS)} indices")
     out = load_history(session, get, spans, start, end, log, check_cover=True)
     log(
@@ -453,7 +462,7 @@ def daily(session: Session, get: Get, day: date, today: date, log: Log) -> Quali
     if age is None or age > LISTS_MAX_AGE_DAYS:
         refresh_lists(session, get, today, log)
     members = members_on(session, day)
-    spans: dict[str, Spans] = {s: [] for s in members}
+    spans: dict[str, Spans] = {s: [] for s in members | set(BENCHMARK_SYMBOLS)}
     out = load_history(
         session, get, spans, day - timedelta(days=LOOKBACK_DAYS), day, log, check_cover=False
     )

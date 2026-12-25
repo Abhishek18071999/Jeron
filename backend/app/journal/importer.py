@@ -9,19 +9,22 @@ same file (or an overlapping one) again adds nothing. Matching, in order:
   the journal began) is reported, not guessed.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.journal.calc import position
+from app.journal.ibkr import parse_flex
 from app.journal.service import JournalError, add_fill, decide, entry_fills, manual_entry
-from app.journal.tradebook import BrokerTrade, estimate_charges, parse_tradebook
+from app.journal.tradebook import BrokerTrade, Tradebook, estimate_charges, parse_tradebook
 from app.models import Instrument, JournalEntry, JournalFill, PaperAccount, SignalRecord
 
 IMPORT_REASON = "Imported from the Zerodha tradebook"
+IBKR_REASON = "Imported from the Interactive Brokers Flex Query report"
 
 
 @dataclass
@@ -87,6 +90,36 @@ def _signal_for(session: Session, ticker: str, day: date) -> SignalRecord | None
 
 def import_tradebook(session: Session, text: str) -> ImportResult:
     book = parse_tradebook(text)
+    return import_trades(
+        session,
+        book,
+        estimate_charges(book.trades),
+        reason=IMPORT_REASON,
+        estimated=True,
+        isin_symbols=True,
+    )
+
+
+def import_ibkr(session: Session, text: str) -> ImportResult:
+    """An Interactive Brokers Flex Query trade report (the US instance, US7): the
+    broker's own commissions, no ISIN lookup (US tickers are the symbols)."""
+    book, charges = parse_flex(text)
+    return import_trades(
+        session, book, charges, reason=IBKR_REASON, estimated=False, isin_symbols=False
+    )
+
+
+def import_trades(
+    session: Session,
+    book: Tradebook,
+    charges: Mapping[str, Decimal],
+    *,
+    reason: str,
+    estimated: bool,
+    isin_symbols: bool,
+) -> ImportResult:
+    """Turns a broker's trades into journal fills (the matching in the module
+    docstring). `isin_symbols`: map trades to symbols by ISIN (BSE to NSE)."""
     result = ImportResult(skipped=book.skipped, problems=list(book.problems))
     known = set(
         session.scalars(
@@ -95,8 +128,7 @@ def import_tradebook(session: Session, text: str) -> ImportResult:
             )
         )
     )
-    charges = estimate_charges(book.trades)
-    nse = _symbols_by_isin(session, book.trades)
+    nse = _symbols_by_isin(session, book.trades) if isin_symbols else {}
     for t in book.trades:
         if t.key in known:
             result.already += 1
@@ -110,10 +142,10 @@ def import_tradebook(session: Session, text: str) -> ImportResult:
                     select(JournalEntry).where(JournalEntry.signal_id == record.signal_id)
                 )
                 if entry is None:  # an entry I already made keeps my stop and notes
-                    entry = decide(session, record.signal_id, "taken", reason=IMPORT_REASON)
+                    entry = decide(session, record.signal_id, "taken", reason=reason)
                 result.to_signals += 1
             else:
-                entry = manual_entry(session, ticker, reason=IMPORT_REASON)
+                entry = manual_entry(session, ticker, reason=reason)
                 result.new_entries += 1
         if entry is None:
             result.problems.append(
@@ -148,7 +180,7 @@ def import_tradebook(session: Session, text: str) -> ImportResult:
                 charges[t.key],
                 source="tradebook",
                 broker_trade_id=t.key,
-                charges_estimated=True,
+                charges_estimated=estimated,
             )
         except JournalError as e:
             session.rollback()

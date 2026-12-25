@@ -59,4 +59,14 @@ The trail after T1 is on a closing basis and can't be a GTT; the alert already s
 - Core and satellite allocation (an index fund core beside Jeron's trades): it needs
   the owner's idle-cash decision (remaining-work A6) and changes position sizing, so it
   waits for that decision.
-- A `script-src` Content Security Policy with nonces.
+- A `script-src` Content Security Policy with nonces. **Built 2026-12-25:**
+  - `web/src/proxy.ts` sets `script-src 'self' 'nonce-…' 'strict-dynamic'` with a new
+    nonce per request (`src/lib/csp.ts`, tested in `csp.test.ts`), and Next.js puts that
+    nonce on its own scripts.
+  - The root layout awaits `connection()`, so every page renders for its request.
+  - Static files keep `next.config.ts`'s policy.
+  - Styles are not limited: React's style attributes and the chart library use inline
+    styles.
+  - Checked in Chromium on nine pages, India's and the US's: no script is missing the
+    nonce, there are no policy errors, and the command palette still opens. An injected
+    inline handler is refused.
