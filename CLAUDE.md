@@ -44,6 +44,12 @@ dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`)
   `earnings-drift-us-v1` (8-K item 2.02 reaction days through `MarketInputs.results`)
   and `quality-momentum-us-v1` (`Market.gp_rank`, None for India). Strategies without
   their inputs are skipped by the US jobs.
+- US7 (`docs/plans/US7.md`): `app/journal/ibkr.py` reads Interactive Brokers Flex
+  Query trades, imported through `importer.import_trades` (shared with Zerodha's
+  `import_tradebook`) by `tradebook FILE` in the US instance. `app/portfolio/us_tax.py`
+  is the Indian-resident tax view (24-month lots, LRS, TCS, Schedule FA, US estate
+  tax). `us_service.py` and `GET /us/portfolio` give positions restated through Yahoo
+  splits, with the stop flag; web `/us/portfolio`.
 - `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
   volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
   against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after

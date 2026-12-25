@@ -461,3 +461,33 @@ def test_edgar_is_off_without_a_contact_and_loads_once_with_one(session, monkeyp
     facts = session.scalars(select(UsFact).where(UsFact.name == "gross_profit")).all()
     q3 = [f for f in facts if f.end == date(2025, 9, 30)]
     assert len(q3) == 1 and q3[0].value == Decimal("100.00")
+
+
+def test_ibkr_import_and_the_us_portfolio_through_a_split(session):
+    from app.journal.importer import import_ibkr
+    from app.models import JournalEntry
+    from app.portfolio.us_service import us_portfolio
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.backfill(session, net.get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines))
+    flex = (
+        '"AssetClass","CurrencyPrimary","Symbol","TradeID","TradeDate","Buy/Sell","Quantity",'
+        '"TradePrice","IBCommission"\n'
+        '"STK","USD","AAA","7001","20150226","BUY","10","100","-1"\n'
+    )
+    first = import_ibkr(session, flex)
+    assert (first.added, first.new_entries, first.problems) == (1, 1, [])
+    assert import_ibkr(session, flex).already == 1  # the same file again adds nothing
+    # Bought 10 at 100 before the 2-for-1 split of 3 March: 20 shares at 50 today.
+    view = us_portfolio(session, date(2015, 3, 6))
+    (pos,) = view["positions"]
+    assert pos["shares"] == 20 and pos["avg_entry"] == pytest.approx(50.0)
+    assert pos["last_close"] == pytest.approx(51.0) and pos["action"] == "hold"
+    assert view["lots"][0]["shares"] == 20 and view["lots"][0]["days_left"] > 600
+    assert any("Schedule FA" in n for n in view["notes"])
+    entry = session.scalars(select(JournalEntry)).one()
+    entry.stop = Decimal("52")
+    session.commit()
+    (pos,) = us_portfolio(session, date(2015, 3, 6))["positions"]
+    assert pos["action"].startswith("sell at the next open")

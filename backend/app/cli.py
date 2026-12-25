@@ -190,6 +190,7 @@ US_DATA_COMMANDS = (
     "paper",
     "alerts",
     "edgar",
+    "tradebook",
 )
 
 
@@ -244,6 +245,20 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
     if args.command == "paper":
         day = args.date or us.session_for(now, calendar)
         return 0 if run_us_paper(session, day, log=_log).status == "ok" else 1
+    if args.command == "tradebook":
+        # The US account's trades: an Interactive Brokers Flex Query CSV (US7).
+        from app.journal.importer import import_ibkr
+
+        result = import_ibkr(session, Path(args.file).read_text())
+        _log(
+            f"Imported {result.added} fills ({result.already} already there, "
+            f"{result.new_entries} new entries, {result.to_signals} matched to signals)"
+        )
+        for label, count in result.skipped.items():
+            _log(f"  skipped {count} rows: {label}")
+        for problem in result.problems:
+            _log(f"  ! {problem}")
+        return 0 if not result.problems else 1
     if args.command == "edgar":
         # SEC EDGAR filings and facts for every S&P 500 member since 2011 (US6). Off
         # until Abhishek gives a contact for the SEC's User-Agent rule.

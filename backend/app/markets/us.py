@@ -16,7 +16,7 @@ from app.markets.profile import Market, MarketProfile
 US_COMMANDS = frozenset(
     {"auth-setup", "api-token", "stop-all", "resume", "market"}
     | {"lists", "backfill", "quality", "daily", "scan", "backtest", "paper", "alerts"}
-    | {"edgar"}
+    | {"edgar", "tradebook"}
 )
 
 US = MarketProfile(

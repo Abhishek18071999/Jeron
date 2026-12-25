@@ -34,6 +34,7 @@ export const isUs = (path: string) => starts(path, "/us");
 export const US_NAV: Item[] = [
   { href: "/us", label: "Today", match: (p) => p === "/us", icon: icon("M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z") },
   { href: "/us/stocks", label: "Stocks", match: (p) => starts(p, "/us/stocks"), icon: icon("M4 19V9M10 19V5M16 19v-7M22 19H2") },
+  { href: "/us/portfolio", label: "Portfolio", match: (p) => starts(p, "/us/portfolio"), icon: icon("M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18") },
   { href: "/us/research", label: "Research", match: (p) => starts(p, "/us/research"), icon: icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4") },
 ];
 
@@ -94,7 +95,7 @@ export function TabBar() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className={`mx-auto grid max-w-lg ${isUs(path) ? "grid-cols-3" : "grid-cols-7"}`}>
+      <ul className={`mx-auto grid max-w-lg ${isUs(path) ? "grid-cols-4" : "grid-cols-7"}`}>
         {navFor(path).map((item) => {
           const active = item.match(path);
           return (

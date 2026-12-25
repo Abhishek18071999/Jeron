@@ -114,4 +114,31 @@ export type UsOverview = {
   baseline: string;
 };
 
+export type UsPosition = {
+  entry_id: number;
+  symbol: string;
+  shares: number;
+  avg_entry: number | null;
+  last_close: number | null;
+  last_close_date: string | null;
+  value: number | null;
+  pnl: number | null;
+  stop: number | null;
+  action: string;
+  first_buy: string | null;
+};
+
+export type UsLotTax = {
+  symbol: string;
+  bought: string;
+  shares: number;
+  gain: number;
+  long_term_on: string;
+  days_left: number;
+  tax_now: number;
+  tax_after: number;
+};
+
+export type UsPortfolio = { as_of: string; positions: UsPosition[]; value: number; lots: UsLotTax[]; notes: string[] };
+
 export const usCli = (job: string) => `docker compose exec backend-us python -m app.cli ${job}`;

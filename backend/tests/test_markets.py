@@ -59,7 +59,6 @@ def test_us_profile():
     [
         "preopen",
         "weekly",
-        "tradebook",
         "fundamentals-fetch",
         "news-label",
         "deals",
@@ -87,6 +86,7 @@ def test_us_commands():
         "paper",
         "alerts",
         "edgar",
+        "tradebook",
     } == US_COMMANDS
 
 
