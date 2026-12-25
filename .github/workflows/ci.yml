@@ -115,13 +115,14 @@ jobs:
       - name: The US instance runs beside India's and never uses India's database
         run: |
           sed -i "s/^JERON_US_API_TOKEN=.*/JERON_US_API_TOKEN=ci-us-token/" .env
+          sed -i "s/^JERON_US_CATCH_UP=.*/JERON_US_CATCH_UP=false/" .env
           docker compose --profile us up -d --build --wait --wait-timeout 300 db-us backend-us scheduler-us
           curl -sf -H 'Authorization: Bearer ci-us-token' localhost:8001/instance | tee /dev/stderr | grep -q '"market":"us"'
           curl -sf -H 'Authorization: Bearer ci-token' localhost:8000/instance | grep -q '"market":"in"'
           # India's token does not open the US API.
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-token' localhost:8001/instance)" = 401
           # The US instance runs none of India's jobs.
-          ! docker compose --profile us exec -T backend-us python -m app.cli daily
+          ! docker compose --profile us exec -T backend-us python -m app.cli scan
           docker compose --profile us exec -T backend-us python -m app.cli market | grep -q 'Market: USA'
           # A US instance pointed at India's database refuses it.
           ! docker compose --profile us run --rm -T -e JERON_DATABASE_URL=postgresql+psycopg://jeron:change-me@db:5432/jeron backend-us python -m app.cli market

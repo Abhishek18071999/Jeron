@@ -284,13 +284,11 @@ def main() -> None:
     with _session() as session:
         check_database(session, settings.market)
     if not settings.profile.all_commands:
-        # The US instance's jobs are built milestone by milestone (docs/plans/US0.md);
-        # until then it schedules nothing, and never India's jobs.
-        log.info(
-            "%s market: no scheduled jobs are built yet (docs/plans/US0.md); idle.",
-            settings.profile.name,
-        )
-        threading.Event().wait()
+        # The US instance has its own scheduler, in New York time (docs/plans/US1.md);
+        # it never schedules India's jobs.
+        from app import us_scheduler
+
+        us_scheduler.main()
         return
     scheduler = build(BlockingScheduler(timezone=IST))
     autopilot.start()

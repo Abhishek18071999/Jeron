@@ -1,8 +1,8 @@
 """The US: common stocks listed on NYSE, Nasdaq and NYSE American.
 
 Its data, scan, backtests and paper trading are built milestone by milestone
-(docs/plans/US0.md onwards); until then the US instance runs only the commands below,
-so it can never run India's NSE jobs against the US database.
+(docs/plans/US0.md onwards). The US instance runs only the commands below; the data
+commands (US1) run the US pipeline (`app/data/us/pipeline.py`), never India's NSE jobs.
 """
 
 from datetime import time
@@ -10,9 +10,12 @@ from datetime import time
 from app.calendar.nyse import nyse_calendar
 from app.markets.profile import Market, MarketProfile
 
-# Commands that touch no market data: the login and API secrets, the kill switch, and
-# `market` (what this instance is).
-US_COMMANDS = frozenset({"auth-setup", "api-token", "stop-all", "resume", "market"})
+# The login and API secrets, the kill switch, `market` (what this instance is), and
+# US1's data commands, dispatched to the US pipeline by `app.cli`.
+US_COMMANDS = frozenset(
+    {"auth-setup", "api-token", "stop-all", "resume", "market"}
+    | {"lists", "backfill", "quality", "daily"}
+)
 
 US = MarketProfile(
     market=Market.US,

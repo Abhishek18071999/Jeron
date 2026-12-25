@@ -47,6 +47,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import anthropic
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import auth
@@ -87,8 +88,9 @@ from app.fundamentals.job import (
     reparse_cached,
 )
 from app.journal.importer import import_tradebook
+from app.markets import Market
 from app.markets.guard import MarketMismatchError, check_database
-from app.models import Alert, StrategyProposal
+from app.models import Alert, DailyBar, StrategyProposal
 from app.news.deepseek import LabellerError
 from app.news.job import (
     api_error_message,
@@ -175,6 +177,60 @@ def _notify(session: Session, key: str, text: str, subject: str, now: datetime) 
     if not channels:
         return None
     return _send(session, channels, key, "halt", text, subject, AlertOutcome(None, "ok"), now)
+
+
+US_DATA_COMMANDS = ("market", "lists", "backfill", "quality", "daily")
+
+
+def _us_command(args: argparse.Namespace, session: Session) -> int:
+    """`lists`, `backfill`, `quality` and `daily` for the US instance (decision 0021)."""
+    from app.data.us import pipeline as us
+
+    profile = get_settings().profile
+    if args.command == "market":
+        now = datetime.now(ZoneInfo(profile.timezone))
+        _log(f"Market: {profile.name} (JERON_MARKET={profile.market.value})")
+        _log(f"Database marked for: {profile.name}")
+        _log(f"Exchanges: {', '.join(profile.exchanges)}; currency {profile.currency}")
+        _log(
+            f"Session: {profile.session_open:%H:%M}-{profile.session_close:%H:%M} "
+            f"{profile.timezone}; now {now:%Y-%m-%d %H:%M}"
+        )
+        _log(profile.calendar().coverage_warning(now.date()) or "Holiday calendar: up to date")
+        return 0
+    calendar = profile.calendar()
+    now = datetime.now(us.ET)
+    today = now.date()
+    get = Fetcher(min_interval=1.0, max_attempts=4).get
+    if args.command == "lists":
+        us.refresh_lists(session, get, today, _log)
+        return 0
+    if args.command == "backfill":
+        us.backfill(session, get, args.start, args.end or today, today, _log)
+        return 0
+    if args.command == "daily":
+        day = args.date or us.session_for(now, calendar)
+        return 1 if us.daily(session, get, day, today, _log) == QualityStatus.FAIL else 0
+    # quality: every stored day in the range (default: the newest stored day).
+    newest = session.scalar(
+        select(func.max(DailyBar.trade_date)).where(DailyBar.source == us.SOURCE)
+    )
+    if newest is None:
+        _log("No US bars stored yet: run `backfill` first.")
+        return 1
+    start, end = args.start or newest, args.end or newest
+    days = session.scalars(
+        select(DailyBar.trade_date)
+        .where(DailyBar.source == us.SOURCE, DailyBar.trade_date.between(start, end))
+        .distinct()
+        .order_by(DailyBar.trade_date)
+    ).all()
+    failed = 0
+    for d in days:
+        status, details = us.build_quality(session, d)
+        failed += status == QualityStatus.FAIL
+        _log(f"{d}: {status.value.upper()} ({details['with_bar']}/{details['members']})")
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -448,6 +504,11 @@ def main(argv: list[str] | None = None) -> int:
         except MarketMismatchError as e:
             print(str(e), file=sys.stderr)
             return 2
+
+        if profile.market != Market.IN and args.command in US_DATA_COMMANDS:
+            # The US instance's data commands (docs/plans/US1.md); never NSE's. The kill
+            # switch (`stop-all`, `resume`) is the same in both markets.
+            return _us_command(args, session)
 
         if args.command == "market":
             now = datetime.now(ZoneInfo(profile.timezone))

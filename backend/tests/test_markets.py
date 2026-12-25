@@ -57,9 +57,6 @@ def test_us_profile():
 @pytest.mark.parametrize(
     "command",
     [
-        "daily",
-        "backfill",
-        "lists",
         "scan",
         "backtest",
         "paper",
@@ -70,21 +67,33 @@ def test_us_profile():
         "news-label",
         "deals",
         "alerts",
+        "crosscheck",
+        "asm-import",
     ],
 )
 def test_us_never_runs_india_jobs(command):
     assert not profile_for(Market.US).allows(command)
 
 
-def test_us_commands_touch_no_market_data():
-    assert {"auth-setup", "api-token", "stop-all", "resume", "market"} == US_COMMANDS
+def test_us_commands():
+    assert {
+        "auth-setup",
+        "api-token",
+        "stop-all",
+        "resume",
+        "market",
+        "lists",
+        "backfill",
+        "quality",
+        "daily",
+    } == US_COMMANDS
 
 
 def test_cli_refuses_an_india_job_on_the_us_instance(monkeypatch, capsys):
     monkeypatch.setenv("JERON_MARKET", "us")
     get_settings.cache_clear()
     try:
-        assert cli.main(["daily"]) == 2
+        assert cli.main(["scan"]) == 2
     finally:
         get_settings.cache_clear()
     err = capsys.readouterr().err
