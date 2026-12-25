@@ -2,10 +2,12 @@
 // backend has its own URL and token (JERON_API_URL_US, JERON_US_API_TOKEN), so a US
 // page can never read India's data, and India's pages never read the US's.
 
+import { tokenFrom } from "./api-token";
+
 export const usApiUrl = () => process.env.JERON_API_URL_US ?? "http://localhost:8001";
 
 function usHeaders(): Record<string, string> {
-  const token = process.env.JERON_US_API_TOKEN?.trim();
+  const token = tokenFrom("JERON_US_API_TOKEN", "JERON_US_API_TOKEN_FILE");
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

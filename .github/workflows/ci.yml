@@ -95,6 +95,9 @@ jobs:
           curl -sf localhost:8000/health | tee /dev/stderr | grep -q '"database":"ok"'
           curl -sf localhost:3000 | grep -q 'data-database="connected"'
           curl -sf localhost:3000/settings | grep -q 'Risk and alerts'
+          # No token in .env: the backend made one and the web app reads it, so the
+          # pages above worked and the API is still closed to everything else.
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/settings)" = 401
       - name: API token (backend refuses calls without it, web sends it)
         run: |
           sed -i "s/^JERON_API_TOKEN=.*/JERON_API_TOKEN=ci-token/" .env

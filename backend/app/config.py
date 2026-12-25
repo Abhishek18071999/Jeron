@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # The web app sends this as a bearer token (app/api/security.py). Empty: the API
     # takes requests from any local process, as before.
     api_token: str = ""
+    # Where the token is kept when JERON_API_TOKEN is empty: made there on first start,
+    # read by the web app (Docker Compose shares the folder). Empty with no token: the
+    # API is open, for a development run (`uvicorn` by hand).
+    api_token_file: str = ""
     # Host names the API answers to, against DNS rebinding. "backend" is the Docker
     # Compose service name; "testserver" is Starlette's test client. "*" allows any.
     allowed_hosts: str = "localhost,127.0.0.1,backend,testserver"

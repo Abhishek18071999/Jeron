@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import autopilot
+from app.api.security import api_token
 from app.backtest.strategies import COMBINED, STRATEGIES, Combined, Strategy
 from app.backups import BackupStatus, configured_status
 from app.calendar.nse import TradingCalendar
@@ -279,17 +280,23 @@ def setup_view(session: SessionDep) -> SetupView:
         )
     )
 
+    token = api_token(settings)
     steps.append(
         Step(
             key="api_token",
             title="API token",
-            state="done" if settings.api_token else "you",
-            detail="The backend answers only the web app, which sends the API token."
-            if settings.api_token
+            state="done" if token else "you",
+            detail="The backend answers only the web app, which sends the API token"
+            + (
+                "."
+                if settings.api_token
+                else " (made on first start, kept in a file only the two share)."
+            )
+            if token
             else "No API token: any program on this computer can read and change your "
             "journal through the backend.",
             todo=[]
-            if settings.api_token
+            if token
             else [
                 "Run `docker compose exec backend python -m app.cli api-token` and put the "
                 "JERON_API_TOKEN line it prints in .env.",

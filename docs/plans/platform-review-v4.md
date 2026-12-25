@@ -50,10 +50,16 @@ Status on 2026-12-25:
   no equity.
 - **Built:** per-lot tax dates (`open_lots`, `Holding.lots`).
 - **Built:** the streamed upload (`tests/test_api_upload.py`).
-- **Still open:** the required API token. The web app reads the token in `lib/api.ts`,
-  which client components also import, so a generated token file needs that read moved
-  into a server-only module first. Until then the Setup page's "API token" step asks for
-  one.
+- **Built:** the API token is required in Docker Compose. Without `JERON_API_TOKEN`
+  in `.env`, the backend makes a token on first start in `JERON_API_TOKEN_FILE`, on the
+  `api-token` volume. The US backend uses its own `api-token-us` volume.
+  - The web app mounts both volumes read only. It reads the files in
+    `web/src/lib/api-token.ts`, a server-side module: client components import
+    `lib/api.ts` for types alone, and the build puts the reader in no browser chunk.
+  - A token in `.env` still wins.
+  - A run by hand with neither setting stays open, for development, and Setup says so.
+  - Tests: `test_a_token_file_is_made_once_and_then_required`, and a CI check that the
+    API answers 401 with no token in `.env` while the pages load.
 
 The original list:
 

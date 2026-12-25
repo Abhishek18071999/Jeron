@@ -351,8 +351,10 @@ behaviour by adding a version, not by editing what a stored row meant.
     is a CLI command in its own process. `GET /setup` (`app/api/setup.py`) says what is
     done, running, or needs the owner.
   - `app/api/` routes; `security.py` (the Host check against DNS rebinding and the
-    `JERON_API_TOKEN` bearer token on every route but `/health`; the web app sends it,
-    `web/src/lib/api.ts` `apiHeaders`; `tests/test_api_security.py` walks every route);
+    `JERON_API_TOKEN` bearer token on every route but `/health`; without one in `.env`,
+    Compose's backend makes it in `JERON_API_TOKEN_FILE` on the `api-token` volume; the web
+    app sends it, `web/src/lib/api.ts` `apiHeaders` through the server-side
+    `lib/api-token.ts`; `tests/test_api_security.py` walks every route);
     `market.py` serves `/market/mood`, `portfolio.py` `/portfolio`;
     `analytics.py` serves `/analytics/compare` and `/analytics/weekly`;
     `stocks.py` `/stocks/ranked` (the latest scan, by industry), `plan.py`, `watchlist.py`;
