@@ -1,6 +1,9 @@
 # US strategies v2: the factor portfolios, fully invested
 
-Status: pre-registered on 2026-12-25, before any run of these rules. Asked for by
+Status: pre-registered on 2026-12-25, before any run of these rules. Run once, rules
+unchanged: `docs/backtests/us-portfolios-v2/report.md`. Before tax, momentum-us-v2 made
+13.8% a year against SPY's 13.1%, and low-vol-us-v2 9.9%. Both fail Gate T: after
+Indian tax, $320,881 and $248,163 against SPY's $348,646. Asked for by
 Abhishek ("do both": test fully invested versions and build the US pipeline). US
 instance only (decision 0021).
 

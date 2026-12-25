@@ -40,7 +40,12 @@ Yahoo's split-adjusted chart into `StockData` (dividends net of the 25% withheld
 low-vol-us-v1), separate from India's `STRATEGIES`; `costs_us.US_ENGINE_COSTS` is the
 US costs in the engine's `CostModel` fields; `app/backtest/gate_t.py` is the after-tax
 equity of an engine run (Gate T). Their study, `docs/backtests/us-stocks-v1/`, is
-survivorship-biased research only.
+survivorship-biased research only. `app/backtest/us_free_data.py` loads that free-data market from
+the cached files (shared by the studies). `app/backtest/us_portfolio.py` holds the v2
+fully invested portfolios (`docs/plans/us-strategies-v2.md`: momentum-us-v2,
+low-vol-us-v2; `RankedPortfolio`, `market_prices`) run on `us_rotation`; study
+`docs/backtests/us-portfolios-v2/`: both fail Gate T (7 US trials, none beat a held SPY
+after Indian tax).
 
 ## How it fits together
 
