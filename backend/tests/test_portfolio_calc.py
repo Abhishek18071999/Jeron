@@ -9,8 +9,10 @@ from app.journal.calc import Fill
 from app.portfolio.calc import (
     UNKNOWN_SECTOR,
     Holding,
+    OpenLot,
     Sale,
     long_term_exemption,
+    open_lots,
     realised_sales,
     sell_now_or_later,
     tax_notes,
@@ -254,3 +256,51 @@ def test_tax_notes_date_the_mark_by_the_calendar_across_a_leap_day():
     # On 1 Mar 2024 selling is still short-term, so the note is still shown.
     assert tax_notes([h], date(2024, 3, 1))
     assert tax_notes([h], date(2024, 3, 2)) == []
+
+
+def test_open_lots_are_the_buys_left_after_first_in_first_out_sales():
+    fills = [
+        Fill(date(2025, 1, 10), "buy", 100, Decimal("100"), Decimal("20")),
+        Fill(date(2025, 9, 1), "buy", 50, Decimal("120"), Decimal("10")),
+        Fill(date(2025, 10, 1), "sell", 60, Decimal("130"), Decimal("15")),
+    ]
+    assert open_lots(fills) == [
+        OpenLot(date(2025, 1, 10), 40, Decimal("100")),
+        OpenLot(date(2025, 9, 1), 50, Decimal("120")),
+    ]
+    assert (
+        open_lots([*fills, Fill(date(2025, 11, 1), "sell", 90, Decimal("1"), Decimal("0"))]) == []
+    )
+
+
+def test_each_lot_turns_long_term_on_its_own_date():
+    # 40 shares bought 10 Jan 2025, 50 on 1 Sep 2025: on 1 Aug 2026 only the 1 Sep lot
+    # is within reach of the mark; the January lot is already long-term.
+    lots = [
+        OpenLot(date(2025, 1, 10), 40, Decimal("100")),
+        OpenLot(date(2025, 9, 1), 50, Decimal("120")),
+    ]
+    h = replace(_h(close="150", shares=90, entry="111.11"), first_date=date(2025, 1, 10), lots=lots)
+    (note,) = tax_notes([h], date(2026, 8, 1))
+    assert note.startswith(
+        "A: 50 of your 90 shares (bought 01 Sep 2025) become long-term on 02 Sep 2026"
+    )
+    assert "on their ₹1,500 gain" in note
+    # With the first buy's date for every share, this lot was missed.
+    assert tax_notes([replace(h, lots=[])], date(2026, 8, 1)) == []
+
+
+def test_one_lot_keeps_the_note_it_always_had():
+    h = _h(close="150")
+    one = replace(h, lots=[OpenLot(date(2026, 9, 1), 100, Decimal("100"))])
+    assert tax_notes([one], date(2027, 8, 1)) == tax_notes([h], date(2027, 8, 1))
+
+
+def test_heat_and_sectors_are_of_equity_when_known():
+    h = _h(shares=100, close="350")  # ₹35,000 in IT, ₹500 at risk
+    t = totals([h], Decimal("100000"), Decimal(5), Decimal(6), Decimal(30), equity=Decimal("50000"))
+    assert t.heat_pct == Decimal("1.00")  # 500 / 50,000
+    assert t.sectors[0].pct_of_capital == Decimal("70.00")
+    assert t.warnings[0].startswith("IT is 70.0% of equity, above the 30% sector cap")
+    # Without equity: of capital, as before.
+    assert _totals([h]).heat_pct == Decimal("0.50")

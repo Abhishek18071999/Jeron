@@ -321,8 +321,13 @@ def build_plan(p: PlanInputs) -> Plan:
     small = small_trade_warning(float(risk_amount), COSTS) if shares >= 1 else None
     if small:
         checks.append(Check("small_trade", "Charges worth the trade", "warn", small, hard=False))
-    heat_before = _q(p.open_risk / p.capital * 100) if p.capital > 0 else ZERO
-    heat_after = _q((p.open_risk + risk_amount) / p.capital * 100) if p.capital > 0 else ZERO
+    # Heat and sector are shares of the account's equity when the journal gives it (the
+    # engine's denominator), else of the capital setting (platform-review-v4 follow-up).
+    base, base_word = p.capital, "capital"
+    if p.account is not None and p.account.equity > 0:
+        base, base_word = p.account.equity, "equity"
+    heat_before = _q(p.open_risk / base * 100) if base > 0 else ZERO
+    heat_after = _q((p.open_risk + risk_amount) / base * 100) if base > 0 else ZERO
     if heat_after > p.heat_block_pct:
         checks.append(
             Check(
@@ -344,13 +349,13 @@ def build_plan(p: PlanInputs) -> Plan:
                 + (f", at the {_g(p.heat_warn_pct)}% warning level" if warn else ""),
             )
         )
-    sector_before = _q(p.sector_value / p.capital * 100) if p.capital > 0 else ZERO
-    sector_after = _q((p.sector_value + value) / p.capital * 100) if p.capital > 0 else ZERO
+    sector_before = _q(p.sector_value / base * 100) if base > 0 else ZERO
+    sector_after = _q((p.sector_value + value) / base * 100) if base > 0 else ZERO
     if not p.sector:
         checks.append(
             Check(
                 "sector",
-                f"Sector at most {_g(p.sector_cap_pct)}% of capital",
+                f"Sector at most {_g(p.sector_cap_pct)}% of {base_word}",
                 "warn",
                 "sector unknown (not in the Nifty 500 list): not capped",
                 hard=False,
@@ -361,7 +366,7 @@ def build_plan(p: PlanInputs) -> Plan:
         checks.append(
             Check(
                 "sector",
-                f"Sector at most {_g(p.sector_cap_pct)}% of capital",
+                f"Sector at most {_g(p.sector_cap_pct)}% of {base_word}",
                 "pass" if ok else "fail",
                 f"{p.sector}: {sector_after}% after this buy (now {sector_before}%)",
             )

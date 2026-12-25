@@ -43,6 +43,20 @@ calendar tests in `tests/test_portfolio_calc.py`.
 
 ## Follow-ups (not built here)
 
+Status on 2026-12-25:
+- **Built:** heat and sector against equity, both in the plan
+  (`app/plan/calc.py`, test `test_real_heat_and_sector_are_of_equity`) and on the
+  Portfolio page (`totals(..., equity=)`). Capital is used only when the journal gives
+  no equity.
+- **Built:** per-lot tax dates (`open_lots`, `Holding.lots`).
+- **Built:** the streamed upload (`tests/test_api_upload.py`).
+- **Still open:** the required API token. The web app reads the token in `lib/api.ts`,
+  which client components also import, so a generated token file needs that read moved
+  into a server-only module first. Until then the Setup page's "API token" step asks for
+  one.
+
+The original list:
+
 - Heat and sector % in the plan, and the Portfolio page, against equity rather than
   `JERON_CAPITAL` (the engine's denominators), in one change so the two pages agree.
 - Tax notes use a position's first buy date for every lot; a lot added later turns
