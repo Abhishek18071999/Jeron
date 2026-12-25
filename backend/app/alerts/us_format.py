@@ -1,6 +1,7 @@
 """The US daily summary message (US5; decision 0021). Pure: it formats
 `app.us_overview.overview`'s dict, nothing else. Dollars, New York dates, and the
-research-only label on free data are always in it."""
+research-only label on free data are always in it. With real positions (US7), a
+position below its stop and a lot near its 24-month mark are named."""
 
 from typing import Any
 
@@ -41,6 +42,14 @@ def summary_text(o: dict[str, Any], top: int = 5) -> str:
         lines.append(f"Research signals ({len(rows)}): {names}")
     else:
         lines.append("No new research signals.")
+    for pos in o.get("positions") or []:
+        if pos.get("action", "hold") != "hold":
+            # My real US positions (US7): the stop rule, sell at the next open.
+            lines.append(
+                f"⚠ {pos['symbol']}: closed at ${pos['last_close']:,.2f}, below the stop "
+                f"${pos['stop']:,.2f}: sell at the next open."
+            )
+    lines += [f"Tax: {n}" for n in o.get("tax_soon") or []]
     for a in o.get("paper") or []:
         ret = a.get("return_pct")
         lines.append(

@@ -147,6 +147,8 @@ def us_portfolio(session: Session, as_of: date | None = None) -> dict[str, Any]:
             for t in taxes
         ],
         "notes": lot_notes(taxes) + account_notes(buys, value, as_of),
+        # Lots within 60 days of their long-term date, for the daily summary.
+        "tax_soon": lot_notes(taxes),
     }
 
 

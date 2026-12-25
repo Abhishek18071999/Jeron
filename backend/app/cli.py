@@ -315,7 +315,12 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
         if day is None:
             _log("No US data yet: nothing to summarise.")
             return 1
-        text = summary_text(overview(session))
+        from app.portfolio.us_service import us_portfolio
+
+        view = overview(session)
+        held = us_portfolio(session)  # my real US positions (US7)
+        view["positions"], view["tax_soon"] = held["positions"], held["tax_soon"]
+        text = summary_text(view)
         channels = channels_from(effective_settings(session))
         if not channels:
             _log(NOT_SET_UP)

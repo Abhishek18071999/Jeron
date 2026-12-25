@@ -214,6 +214,16 @@ def test_us_summary_text():
     assert "Research signals (2): AAPL, KO" in text
     assert "Paper momentum-us-v1: $102,346 (+2.3%), 4 open" in text
     assert "₹" not in text and "research only" in text
+    # My real positions (US7): one below its stop, one lot near its long-term date.
+    o["positions"] = [
+        {"symbol": "NVDA", "last_close": 170.5, "stop": 172.0, "action": "sell at the next open"},
+        {"symbol": "AAPL", "last_close": 278.85, "stop": 250.0, "action": "hold"},
+    ]
+    o["tax_soon"] = ["AAPL: 10 shares bought 01 Feb 2024 become long-term on 02 Feb 2026"]
+    text = summary_text(o)
+    assert "⚠ NVDA: closed at $170.50, below the stop $172.00: sell at the next open." in text
+    assert "AAPL: closed" not in text
+    assert "Tax: AAPL: 10 shares bought 01 Feb 2024 become long-term" in text
 
 
 def test_edgar_job_waits_for_a_contact(monkeypatch):

@@ -37,6 +37,8 @@ Interactive Brokers is the assumed broker until Abhishek says otherwise.
     the engine's stop rule.
 - **Web `/us/portfolio`:** positions with the plan, the lot-by-lot tax table and the
   notes. Added to the US navigation (four tabs on phones).
+- **The 21:30 ET daily summary** (`alerts`, US) names any position that closed below its
+  stop ("sell at the next open") and any lot within 60 days of its long-term date.
 
 ## Tests
 - `tests/test_us_journal.py`:
@@ -51,9 +53,9 @@ Interactive Brokers is the assumed broker until Abhishek says otherwise.
 - India's tradebook, importer and journal tests are unchanged and pass.
 
 ## Not built (yet)
-- The full pre-open check for US positions: the engine's breakeven, T1, trailing and
-  time-stop rules (`exits/rules.py`), and a morning alert. Today's flag is the stop
-  rule only.
+- The full exit check for US positions: the engine's breakeven, T1, trailing and
+  time-stop rules (`exits/rules.py`) need the position's strategy and tier. A trade
+  imported from the broker has neither, so today's flag is the stop rule only.
 - Rupee figures for tax. Indian tax is due on rupee gains at the RBI reference rate of
   each date; the view is in dollars, which misses the tax on a falling rupee.
 - Other brokers' files (Vested, INDmoney, Alpaca): to add when Abhishek names his
