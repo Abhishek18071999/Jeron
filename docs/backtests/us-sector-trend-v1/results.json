@@ -1,0 +1,207 @@
+{
+  "data_sha256": "a88bbae3284d5612638eed18035e7699ca45768cfa5b7c886423eecddf62be3d",
+  "first_rebalance": "2000-01-03",
+  "last_day": "2025-11-28",
+  "notes": [
+    "SPY: from 1998-12-01, 6791 sessions, 109 dividends, splits []",
+    "XLB: from 1998-12-22, 6776 sessions, 107 dividends, splits []",
+    "XLE: from 1998-12-22, 6776 sessions, 108 dividends, splits []",
+    "XLF: from 1998-12-22, 6776 sessions, 107 dividends, splits [(datetime.date(2016, 9, 19), '1231:1000')]",
+    "XLI: from 1998-12-22, 6776 sessions, 106 dividends, splits []",
+    "XLK: from 1998-12-22, 6776 sessions, 81 dividends, splits []",
+    "XLP: from 1998-12-22, 6776 sessions, 107 dividends, splits []",
+    "XLU: from 1998-12-22, 6776 sessions, 108 dividends, splits []",
+    "XLV: from 1998-12-22, 6776 sessions, 102 dividends, splits []",
+    "XLY: from 1998-12-22, 6776 sessions, 107 dividends, splits []",
+    "XLRE: from 2015-10-08, 2551 sessions, 40 dividends, splits []",
+    "XLC: from 2018-06-19, 1873 sessions, 29 dividends, splits []"
+  ],
+  "runs": {
+    "sector-trend-us-v1 | $10,000": {
+      "pre_tax": {
+        "cagr": 0.06668188216520932,
+        "max_drawdown": -0.3019014822921498,
+        "sharpe": 0.3835794039063385,
+        "worst_year": [
+          2001,
+          -0.13235641654618258
+        ],
+        "invested": 0.8607654687267585,
+        "turnover": 2.4007944158123093,
+        "trades": 526,
+        "short_term_share": 0.9962546816479401,
+        "final_equity": 53233.260237916955,
+        "after_tax_wealth": 53203.1640876484,
+        "after_tax_cagr": 0.0666585940662745
+      },
+      "after_tax_wealth": 36327.43587584502,
+      "after_tax_cagr": 0.05106201632001528,
+      "indian_tax_paid": 9120.874012862507,
+      "us_tax_withheld": 2326.493209000001,
+      "costs": 1949.1236750049934,
+      "periods": {
+        "2000-2002 dot-com fall": -0.2735602423288078,
+        "2003-2007 recovery": 0.9140261302960297,
+        "2008-2009 crisis": 0.08590446534813578,
+        "2010-2019 bull market": 1.0787658851256436,
+        "2020-2025 (to Nov)": 0.6960490102631618,
+        "2022 bear year": 0.00906747413498854
+      }
+    },
+    "SPY, bought and held | $10,000": {
+      "pre_tax": {
+        "cagr": 0.07592812003391725,
+        "max_drawdown": -0.5528821517037125,
+        "sharpe": 0.37987463596850196,
+        "worst_year": [
+          2008,
+          -0.369148994455997
+        ],
+        "invested": 0.9936143842981084,
+        "turnover": 0.08033497520843216,
+        "trades": 30,
+        "short_term_share": 0.06896551724137931,
+        "final_equity": 66569.54383154507,
+        "after_tax_wealth": 66535.38050083462,
+        "after_tax_cagr": 0.07590679801990508
+      },
+      "after_tax_wealth": 58684.589892713804,
+      "after_tax_cagr": 0.07070425712891537,
+      "indian_tax_paid": 6587.1108104181585,
+      "us_tax_withheld": 2088.328,
+      "costs": 70.97734397223091,
+      "periods": {
+        "2000-2002 dot-com fall": -0.36641829998655273,
+        "2003-2007 recovery": 0.7683599877290972,
+        "2008-2009 crisis": -0.20969881535058543,
+        "2010-2019 bull market": 2.3305234445658964,
+        "2020-2025 (to Nov)": 1.2573408888905142,
+        "2022 bear year": -0.1840049942284826
+      }
+    },
+    "Nine sector funds, equal, held | $10,000": {
+      "pre_tax": {
+        "cagr": 0.08113747211603717,
+        "max_drawdown": -0.5338193780657277,
+        "sharpe": 0.4130960950146788,
+        "worst_year": [
+          2008,
+          -0.3696369462662512
+        ],
+        "invested": 0.9990301056253096,
+        "turnover": 0.0722620135718258,
+        "trades": 157,
+        "short_term_share": 0.08108108108108109,
+        "final_equity": 75441.60397272493,
+        "after_tax_wealth": 75394.69573998598,
+        "after_tax_cagr": 0.0811115122707824
+      },
+      "after_tax_wealth": 66664.9037912095,
+      "after_tax_cagr": 0.07598758046361365,
+      "indian_tax_paid": 7506.099091986488,
+      "us_tax_withheld": 3121.7337264999987,
+      "costs": 144.2886489932094,
+      "periods": {
+        "2000-2002 dot-com fall": -0.21115345276395092,
+        "2003-2007 recovery": 1.013743679212959,
+        "2008-2009 crisis": -0.2079322977016822,
+        "2010-2019 bull market": 1.9724171922502376,
+        "2020-2025 (to Nov)": 1.0171682553404766,
+        "2022 bear year": -0.09492018642802258
+      }
+    },
+    "sector-trend-us-v1 | $100,000": {
+      "pre_tax": {
+        "cagr": 0.06681406502359022,
+        "max_drawdown": -0.30164352324646265,
+        "sharpe": 0.38427221617788626,
+        "worst_year": [
+          2001,
+          -0.1319959282408968
+        ],
+        "invested": 0.8613998828551315,
+        "turnover": 2.4081145864060876,
+        "trades": 523,
+        "short_term_share": 0.9962121212121212,
+        "final_equity": 534043.9583443522,
+        "after_tax_wealth": 533758.6212516613,
+        "after_tax_cagr": 0.0667920542803897
+      },
+      "after_tax_wealth": 367856.21519371367,
+      "after_tax_cagr": 0.05157072460837986,
+      "indian_tax_paid": 92771.52395918278,
+      "us_tax_withheld": 23577.997544500027,
+      "costs": 18216.2182671974,
+      "periods": {
+        "2000-2002 dot-com fall": -0.27159157505534826,
+        "2003-2007 recovery": 0.9228076180784524,
+        "2008-2009 crisis": 0.08679531088264358,
+        "2010-2019 bull market": 1.0844832304038299,
+        "2020-2025 (to Nov)": 0.6831392602761603,
+        "2022 bear year": 0.011559084636448835
+      }
+    },
+    "SPY, bought and held | $100,000": {
+      "pre_tax": {
+        "cagr": 0.07620820648082383,
+        "max_drawdown": -0.5550968471904464,
+        "sharpe": 0.38014022072469494,
+        "worst_year": [
+          2008,
+          -0.37155865662374743
+        ],
+        "invested": 0.9989021911953695,
+        "turnover": 0.08096638327693612,
+        "trades": 110,
+        "short_term_share": 0.07339449541284404,
+        "final_equity": 670198.8285045744,
+        "after_tax_wealth": 669858.8762973966,
+        "after_tax_cagr": 0.07618712652976489
+      },
+      "after_tax_wealth": 592429.6310262696,
+      "after_tax_cagr": 0.0710957687237661,
+      "indian_tax_paid": 66628.51179188713,
+      "us_tax_withheld": 21046.19425,
+      "costs": 532.7711425604782,
+      "periods": {
+        "2000-2002 dot-com fall": -0.36725252507649386,
+        "2003-2007 recovery": 0.7706574908666484,
+        "2008-2009 crisis": -0.2108606304894881,
+        "2010-2019 bull market": 2.3524534746948222,
+        "2020-2025 (to Nov)": 1.2611127173226455,
+        "2022 bear year": -0.184922155982849
+      }
+    },
+    "Nine sector funds, equal, held | $100,000": {
+      "pre_tax": {
+        "cagr": 0.08100045198401884,
+        "max_drawdown": -0.5338669290483604,
+        "sharpe": 0.4126411127113503,
+        "worst_year": [
+          2008,
+          -0.3689181320927545
+        ],
+        "invested": 0.9994060537015557,
+        "turnover": 0.07213640491383362,
+        "trades": 172,
+        "short_term_share": 0.0736196319018405,
+        "final_equity": 751943.313677716,
+        "after_tax_wealth": 751517.4760252802,
+        "after_tax_cagr": 0.08097681150518254
+      },
+      "after_tax_wealth": 664160.0503964082,
+      "after_tax_cagr": 0.0758322106854965,
+      "indian_tax_paid": 74706.79166219849,
+      "us_tax_withheld": 31265.297949250016,
+      "costs": 682.9304538668534,
+      "periods": {
+        "2000-2002 dot-com fall": -0.2098227334977123,
+        "2003-2007 recovery": 1.012212933707973,
+        "2008-2009 crisis": -0.20856137754069792,
+        "2010-2019 bull market": 1.9721176404831584,
+        "2020-2025 (to Nov)": 1.010496861095182,
+        "2022 bear year": -0.09323721428055554
+      }
+    }
+  }
+}

@@ -277,6 +277,21 @@ def configure_logging() -> None:
 
 def main() -> None:
     configure_logging()
+    settings = get_settings()
+    from app.markets.guard import check_database
+
+    # Refuses to start on another market's database (decision 0021).
+    with _session() as session:
+        check_database(session, settings.market)
+    if not settings.profile.all_commands:
+        # The US instance's jobs are built milestone by milestone (docs/plans/US0.md);
+        # until then it schedules nothing, and never India's jobs.
+        log.info(
+            "%s market: no scheduled jobs are built yet (docs/plans/US0.md); idle.",
+            settings.profile.name,
+        )
+        threading.Event().wait()
+        return
     scheduler = build(BlockingScheduler(timezone=IST))
     autopilot.start()
     _safe(lambda: len(catch_up()), "catch-up")()

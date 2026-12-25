@@ -1,8 +1,10 @@
-"""NSE trading calendar.
+"""NSE trading calendar, and the calendar class every market's calendar uses.
 
 Trading days are weekdays that are not exchange holidays, plus special weekend
 sessions (e.g. Union Budget day). Years not present in the holiday file raise
 UnknownCalendarYearError instead of silently treating every weekday as a trading day.
+Early closes (the US's 13:00 ET days, `app/calendar/nyse.py`) are trading days whose
+session ends early; NSE has none.
 """
 
 import csv
@@ -45,12 +47,29 @@ def load_entries(path: Path = DEFAULT_HOLIDAY_FILE) -> list[CalendarEntry]:
         ]
 
 
+# How NSE publishes its list, for the coverage warning.
+NSE_PUBLISH_NOTE = "NSE publishes the {year} list in December; add it (with the Muhurat session)"
+
+
 class TradingCalendar:
-    def __init__(self, entries: Iterable[CalendarEntry]) -> None:
+    def __init__(
+        self,
+        entries: Iterable[CalendarEntry],
+        *,
+        exchange: str = "NSE",
+        file_name: str = DEFAULT_HOLIDAY_FILE.name,
+        publish_note: str = NSE_PUBLISH_NOTE,
+        source_note: str = "the files NSE publishes",
+    ) -> None:
         entries = list(entries)
         self.holidays = {e.day for e in entries if e.kind == "holiday"}
         self.special_sessions = {e.day for e in entries if e.kind == "special_session"}
+        self.early_closes = {e.day for e in entries if e.kind == "early_close"}
         self.years = {e.day.year for e in entries}
+        self.exchange = exchange
+        self.file_name = file_name
+        self.publish_note = publish_note
+        self.source_note = source_note
 
     @classmethod
     def default(cls) -> "TradingCalendar":
@@ -59,7 +78,7 @@ class TradingCalendar:
     def _check_year(self, day: date) -> None:
         if day.year not in self.years:
             raise UnknownCalendarYearError(
-                f"No NSE holiday data for {day.year}; add it to nse_holidays.csv"
+                f"No {self.exchange} holiday data for {day.year}; add it to {self.file_name}"
             )
 
     def is_trading_day(self, day: date) -> bool:
@@ -67,6 +86,10 @@ class TradingCalendar:
         if day in self.special_sessions:
             return True
         return day.weekday() < 5 and day not in self.holidays
+
+    def is_early_close(self, day: date) -> bool:
+        """A trading day whose session ends early (the US's 13:00 ET days)."""
+        return day in self.early_closes and self.is_trading_day(day)
 
     def trading_days(self, start: date, end: date) -> Iterator[date]:
         """Trading days from start to end, both inclusive."""
@@ -93,16 +116,17 @@ class TradingCalendar:
         year; None when both are there."""
         if today.year not in self.years:
             return (
-                f"The NSE holiday calendar has no {today.year} rows: Jeron guesses trading "
-                "days from weekdays and the files NSE publishes, so a holiday can look like "
-                "missing data. Add NSE's list to backend/app/calendar/nse_holidays.csv."
+                f"The {self.exchange} holiday calendar has no {today.year} rows: Jeron "
+                f"guesses trading days from weekdays and {self.source_note}, so a holiday "
+                f"can look like missing data. Add {self.exchange}'s list to "
+                f"backend/app/calendar/{self.file_name}."
             )
         nxt = today.year + 1
         if today.month >= WARN_FROM_MONTH and nxt not in self.years:
             return (
-                f"The NSE holiday calendar has no {nxt} rows yet. NSE publishes the {nxt} "
-                f"list in December; add it (with the Muhurat session) to "
-                f"backend/app/calendar/nse_holidays.csv before 1 Jan {nxt}; without it Jeron "
-                "has to guess which weekdays are holidays."
+                f"The {self.exchange} holiday calendar has no {nxt} rows yet. "
+                f"{self.publish_note.format(year=nxt)} to "
+                f"backend/app/calendar/{self.file_name} before 1 Jan {nxt}; without it "
+                "Jeron has to guess which weekdays are holidays."
             )
         return None

@@ -1,0 +1,44 @@
+# NYSE (US equities) trading holidays and early closes.
+# kind: holiday = weekday with no trading; early_close = trading day ending at 13:00 ET.
+# verified: "yes" = checked against NYSE Group's published holiday and early closings
+# calendar (press releases of 23 Dec 2025 for 2026-2028 and 22 Dec 2026 for 2027-2029);
+# "no" = entered from NYSE's rules and not yet checked. US1 checks past years against
+# the price history, as M1 did for NSE.
+date,kind,description,verified
+2025-01-01,holiday,New Year's Day,no
+2025-01-09,holiday,National Day of Mourning for President Carter,no
+2025-01-20,holiday,Martin Luther King Jr. Day,no
+2025-02-17,holiday,Washington's Birthday,no
+2025-04-18,holiday,Good Friday,no
+2025-05-26,holiday,Memorial Day,no
+2025-06-19,holiday,Juneteenth,no
+2025-07-03,early_close,Day before Independence Day,no
+2025-07-04,holiday,Independence Day,no
+2025-09-01,holiday,Labor Day,no
+2025-11-27,holiday,Thanksgiving Day,no
+2025-11-28,early_close,Day after Thanksgiving,no
+2025-12-24,early_close,Christmas Eve,no
+2025-12-25,holiday,Christmas Day,no
+2026-01-01,holiday,New Year's Day,yes
+2026-01-19,holiday,Martin Luther King Jr. Day,yes
+2026-02-16,holiday,Washington's Birthday,yes
+2026-04-03,holiday,Good Friday,yes
+2026-05-25,holiday,Memorial Day,yes
+2026-06-19,holiday,Juneteenth,no
+2026-07-03,holiday,Independence Day (observed),no
+2026-09-07,holiday,Labor Day,yes
+2026-11-26,holiday,Thanksgiving Day,yes
+2026-11-27,early_close,Day after Thanksgiving,yes
+2026-12-24,early_close,Christmas Eve,yes
+2026-12-25,holiday,Christmas Day,yes
+2027-01-01,holiday,New Year's Day,yes
+2027-01-18,holiday,Martin Luther King Jr. Day,yes
+2027-02-15,holiday,Washington's Birthday,yes
+2027-03-26,holiday,Good Friday,yes
+2027-05-31,holiday,Memorial Day,yes
+2027-06-18,holiday,Juneteenth (observed),yes
+2027-07-05,holiday,Independence Day (observed),yes
+2027-09-06,holiday,Labor Day,yes
+2027-11-25,holiday,Thanksgiving Day,yes
+2027-11-26,early_close,Day after Thanksgiving,yes
+2027-12-24,holiday,Christmas Day (observed),yes

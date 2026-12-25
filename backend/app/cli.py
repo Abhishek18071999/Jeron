@@ -62,7 +62,6 @@ from app.backtest.job import load_inputs, run_backtests
 from app.backtest.market import build_market
 from app.backtest.strategies import COMBINED, STRATEGIES
 from app.backtest.walkforward import brains_summary
-from app.calendar.nse import TradingCalendar
 from app.config import get_settings
 from app.data import pipeline, store
 from app.data.deals import BLOCK, BULK, DealFormatError, read_file
@@ -88,6 +87,7 @@ from app.fundamentals.job import (
     reparse_cached,
 )
 from app.journal.importer import import_tradebook
+from app.markets.guard import MarketMismatchError, check_database
 from app.models import Alert, StrategyProposal
 from app.news.deepseek import LabellerError
 from app.news.job import (
@@ -420,16 +420,47 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("auth-setup", help="make the web login's password hash and TOTP secret")
     sub.add_parser("api-token", help="make the token the web app sends the API")
+    sub.add_parser("market", help="which market this instance serves, and its database's mark")
 
     args = parser.parse_args(argv)
+    profile = get_settings().profile
+    if not profile.allows(args.command):
+        # A market whose jobs are not built yet runs no other market's jobs against its
+        # database (decision 0021).
+        print(
+            f"`{args.command}` is not built for the {profile.name} market yet "
+            f"(JERON_MARKET={profile.market.value}; docs/plans/US0.md). This instance can "
+            f"run: {', '.join(sorted(profile.commands))}.",
+            file=sys.stderr,
+        )
+        return 2
     if args.command == "auth-setup":
         return _auth_setup()
     if args.command == "api-token":
         return _api_token()
-    calendar = TradingCalendar.default()
+    calendar = profile.calendar()
     today = _today()
 
     with Session(get_engine()) as session:
+        # Never run against another market's database (decision 0021).
+        try:
+            check_database(session, profile.market)
+        except MarketMismatchError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+
+        if args.command == "market":
+            now = datetime.now(ZoneInfo(profile.timezone))
+            _log(f"Market: {profile.name} (JERON_MARKET={profile.market.value})")
+            _log(f"Database marked for: {profile.name}")
+            _log(f"Exchanges: {', '.join(profile.exchanges)}; currency {profile.currency}")
+            _log(
+                f"Session: {profile.session_open:%H:%M}-{profile.session_close:%H:%M} "
+                f"{profile.timezone}; now {now:%Y-%m-%d %H:%M}"
+            )
+            _log(calendar.coverage_warning(now.date()) or "Holiday calendar: up to date")
+            return 0
+
         if args.command == "backfill":
             end = args.end or today
             results = pipeline.ingest_range(
