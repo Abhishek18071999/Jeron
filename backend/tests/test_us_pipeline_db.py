@@ -300,7 +300,59 @@ def test_the_us_cli_runs_the_us_pipeline(session, monkeypatch, capsys):
     assert "2015-02-23: FAIL (1/3)" in out and "2015-03-02: WARN (2/2)" in out
     assert all("nse" not in u for u in net.urls)
     # India's jobs still refuse to run here.
-    assert cli.main(["scan"]) == 2
+    assert cli.main(["paper"]) == 2
     # The kill switch works in the US instance, in its own database.
     assert cli.main(["stop-all", "--reason", "testing the US switch"]) == 0
     assert cli.main(["resume"]) == 0
+
+
+def test_the_us_scan_scores_the_members_and_blocks_a_bad_day(session, monkeypatch):
+    from app.models import ScanResult, ScanRun
+    from app.scan import us_job
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 4), _log(lines))
+    pipeline.daily(session, net.get, date(2015, 3, 4), date(2015, 3, 4), _log(lines))
+    # The test data is 10 sessions and thin: let the universe rules pass it.
+    monkeypatch.setattr(us_job, "MIN_HISTORY", 3)
+    monkeypatch.setattr(us_job, "MIN_MEDIAN_DOLLAR_VOLUME", Decimal(0))
+    out = us_job.run_us_scan(session, date(2015, 3, 4), log=_log(lines))
+    assert out.status == "ok" and out.universe_size == 2
+    run = session.get(ScanRun, out.run_id)
+    assert run is not None and run.score_version == "tech-us-v1"
+    assert run.details["benchmark"] == "S&P 500 TR"
+    rows = session.scalars(select(ScanResult).where(ScanResult.run_id == out.run_id)).all()
+    assert {r.symbol for r in rows} == {"AAA", "BBB"} and sorted(r.rank for r in rows) == [1, 2]
+    # A day with no quality report is stored as blocked, saying why.
+    blocked = us_job.run_us_scan(session, date(2015, 3, 5))
+    assert blocked.status == "blocked" and "no data-quality report" in blocked.reasons[0]
+
+
+def test_us_backtests_need_enough_history(session):
+    from app.backtest.us_job import load_us_market, run_us_backtests
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.backfill(session, net.get, DAYS[0], DAYS[-1], date(2015, 3, 6), _log(lines))
+    market = load_us_market(session, DAYS[0], DAYS[-1])
+    assert set(market.symbols) >= {"AAA", "BBB"} and len(market.days) == len(DAYS)
+    assert run_us_backtests(session, DAYS[0], DAYS[-1], 100_000.0, log=_log(lines)) == []
+    assert any("No US backtest" in line for line in lines)
+
+
+def test_us_backtests_are_saved_labelled_and_never_live_eligible(session):
+    from app.backtest.market import build_market
+    from app.backtest.us_job import run_us_backtests
+    from app.models import BacktestRun
+    from tests.test_backtest_walkforward import synthetic_inputs
+
+    market = build_market(synthetic_inputs(n_days=1300, n_stocks=30))
+    runs = run_us_backtests(session, market.days[0], market.days[-1], 100_000.0, market=market)
+    assert [r.strategy_version for r in runs] == ["momentum-us-v1", "low-vol-us-v1"]
+    for run in session.scalars(select(BacktestRun)):
+        assert run.summary["market"] == "us" and "research only" in run.summary["label"]
+        assert run.live_eligible is False and run.summary["live_eligible"] is False
+        gate = run.summary["gate_t"]
+        assert gate["passed"] is None and "no SPY" in gate["note"]  # no SPY stored here
+        assert gate["strategy_after_tax"] <= gate["strategy_pre_tax"] + 1e-6

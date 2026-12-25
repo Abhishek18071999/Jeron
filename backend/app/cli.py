@@ -179,12 +179,13 @@ def _notify(session: Session, key: str, text: str, subject: str, now: datetime) 
     return _send(session, channels, key, "halt", text, subject, AlertOutcome(None, "ok"), now)
 
 
-US_DATA_COMMANDS = ("market", "lists", "backfill", "quality", "daily")
+US_DATA_COMMANDS = ("market", "lists", "backfill", "quality", "daily", "scan", "backtest")
 
 
 def _us_command(args: argparse.Namespace, session: Session) -> int:
     """`lists`, `backfill`, `quality` and `daily` for the US instance (decision 0021)."""
     from app.data.us import pipeline as us
+    from app.scan.us_job import run_us_scan
 
     profile = get_settings().profile
     if args.command == "market":
@@ -209,8 +210,28 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
         us.backfill(session, get, args.start, args.end or today, today, _log)
         return 0
     if args.command == "daily":
+        # Data and the quality report, then the scan (blocked on a FAILed day).
         day = args.date or us.session_for(now, calendar)
-        return 1 if us.daily(session, get, day, today, _log) == QualityStatus.FAIL else 0
+        status = us.daily(session, get, day, today, _log)
+        run_us_scan(session, day, log=_log)
+        return 1 if status == QualityStatus.FAIL else 0
+    if args.command == "scan":
+        day = args.date or us.session_for(now, calendar)
+        return 0 if run_us_scan(session, day, log=_log).status == "ok" else 1
+    if args.command == "backtest":
+        # The US strategies (strategies_us.US_STRATEGIES) on the US database (US3).
+        from app.backtest.us_job import run_us_backtests
+
+        if args.strategy:
+            _log("The US instance tests every US strategy; --strategy is for India's.")
+        runs = run_us_backtests(
+            session,
+            args.start or date(2010, 1, 1),
+            args.end or today,
+            get_settings().capital,
+            log=_log,
+        )
+        return 0 if runs else 1
     # quality: every stored day in the range (default: the newest stored day).
     newest = session.scalar(
         select(func.max(DailyBar.trade_date)).where(DailyBar.source == us.SOURCE)

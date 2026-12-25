@@ -21,9 +21,17 @@ imports, backups, token, alerts and risk settings. `app/markets/guard.py` and th
 market's database. Never add numbers across markets, never cite one market's evidence
 for the other, and keep India's tests and golden numbers unchanged when touching shared
 code. The US instance runs only `US_COMMANDS`: `market`, `api-token`, `auth-setup`,
-`stop-all`, `resume`, and US1's data commands `lists`, `backfill`, `quality`, `daily`,
-which `app/cli.py` (`_us_command`) dispatches to `app/data/us/pipeline.py`, never to
-NSE's jobs (`docs/plans/US1.md`). The pipeline uses free data:
+`stop-all`, `resume`, US1's data commands `lists`, `backfill`, `quality`, `daily`,
+US2's `scan` and US3's `backtest`. `app/cli.py` (`_us_command`) dispatches them to the
+US jobs, never to NSE's (`docs/plans/US1.md`, `US2.md`, `US3.md`).
+- `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
+  volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
+  against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after
+  the quality report.
+- `app/backtest/us_job.py` builds the US `Market` from the US database and saves each US
+  strategy's walk-forward with `save_evaluation`, plus `summary.gate_t` against SPY
+  (stored by the pipeline as a benchmark instrument, with the T-bill rate ^IRX). Runs
+  are never live-eligible on free data. The pipeline uses free data:
 - Nasdaq Trader's symbol directory for exchanges (`app/data/us/listings.py`);
 - S&P 500 membership from Wikipedia, stored append-only in `index_memberships`;
 - Yahoo bars stored raw (source `yahoo`) with splits and dividends;
