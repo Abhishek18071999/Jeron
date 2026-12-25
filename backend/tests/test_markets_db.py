@@ -32,6 +32,9 @@ def config(monkeypatch):
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     reset_database(cfg)
     yield cfg
+    # Leave the test database unmarked: other tests (the migrations) run as India.
+    with get_engine().begin() as conn:
+        conn.execute(text("DELETE FROM market_marker"))
     get_engine().dispose()
     get_settings.cache_clear()
     get_engine.cache_clear()

@@ -203,3 +203,17 @@ def test_us_summary_text():
     assert "Research signals (2): AAPL, KO" in text
     assert "Paper momentum-us-v1: $102,346 (+2.3%), 4 open" in text
     assert "₹" not in text and "research only" in text
+
+
+def test_edgar_job_waits_for_a_contact(monkeypatch):
+    from app.config import get_settings
+
+    calls, run = _recorder()
+    monkeypatch.delenv("JERON_US_SEC_USER_AGENT", raising=False)
+    get_settings.cache_clear()
+    assert us_scheduler.edgar_job(run) is None and calls == []
+    monkeypatch.setenv("JERON_US_SEC_USER_AGENT", "Jeron research test@example.com")
+    get_settings.cache_clear()
+    us_scheduler.edgar_job(run)
+    get_settings.cache_clear()
+    assert calls == [["edgar"]]

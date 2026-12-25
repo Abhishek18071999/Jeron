@@ -240,6 +240,10 @@ class Market:
     # 120-session average. None = the delivery position isn't loaded.
     delivery_pct: Array | None = None
     delivery_ratio: Array | None = None
+    # The US instance (US6): gross profit over the last four quarters / total assets,
+    # point in time from SEC filings, as a percentile of the day's universe on monthly
+    # rebalance days (quality-momentum-us-v1). None for India.
+    gp_rank: Array | None = None
 
     @property
     def traded(self) -> Array:

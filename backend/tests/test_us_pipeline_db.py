@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import cli
@@ -189,6 +189,9 @@ def session(monkeypatch):
     with Session(get_engine()) as s:
         check_database(s, Market.US)
         yield s
+    # Leave the test database unmarked: other tests (the migrations) run as India.
+    with get_engine().begin() as conn:
+        conn.execute(text("DELETE FROM market_marker"))
     get_engine().dispose()
     get_settings.cache_clear()
     get_engine.cache_clear()
@@ -376,7 +379,11 @@ def test_us_paper_accounts_trade_in_dollars_and_research_only(session):
     session.commit()
     out = run_us_paper(session, first, market=market)
     assert out.status == "ok"
-    assert {a.strategy_key for a in out.accounts} == {"momentum-us", "low-vol-us"}
+    opened = {a.strategy_key for a in out.accounts if a.status == "ok"}
+    assert opened == {"momentum-us", "low-vol-us"}
+    # The two that need SEC EDGAR have no backtest without it.
+    waiting = {a.strategy_key for a in out.accounts if a.status == "no_backtest"}
+    assert waiting == {"earnings-drift-us", "quality-momentum-us"}
     accounts = session.scalars(select(PaperAccount)).all()
     assert len(accounts) == 2 and not any(a.live_eligible for a in accounts)
     later = run_us_paper(session, day, market=market)
@@ -420,3 +427,37 @@ def test_us_overview_api_and_summary(session, monkeypatch, capsys):
     monkeypatch.setenv("JERON_MARKET", "in")
     get_settings.cache_clear()
     assert client.get("/us/overview").status_code == 404
+
+
+def test_edgar_is_off_without_a_contact_and_loads_once_with_one(session, monkeypatch, capsys):
+    from app.data.us import edgar
+    from app.data.us.edgar_job import load_edgar
+    from app.models import UsFact, UsFiling
+    from tests.test_us_edgar import FACTS, SUBMISSIONS, TICKERS
+
+    monkeypatch.delenv("JERON_US_SEC_USER_AGENT", raising=False)
+    get_settings.cache_clear()
+    assert cli.main(["edgar"]) == 2
+    assert "JERON_US_SEC_USER_AGENT" in capsys.readouterr().out
+
+    pages = {
+        edgar.TICKERS_URL: TICKERS,
+        edgar.SUBMISSIONS_URL.format(cik=320193): SUBMISSIONS,
+        edgar.FACTS_URL.format(cik=320193): FACTS,
+    }
+
+    def get(url, params=None):
+        from app.data.http import NotPublishedError
+
+        if url not in pages:
+            raise NotPublishedError(url)
+        return json.dumps(pages[url]).encode()
+
+    lines: list[str] = []
+    out = load_edgar(session, get, ["AAPL", "ZZZZ"], lines.append)
+    assert out["filings"] == 2 and out["unknown"] == ["ZZZZ"] and not out["implausible"]
+    load_edgar(session, get, ["AAPL"], lines.append)  # again: nothing new
+    assert len(session.scalars(select(UsFiling)).all()) == 2
+    facts = session.scalars(select(UsFact).where(UsFact.name == "gross_profit")).all()
+    q3 = [f for f in facts if f.end == date(2025, 9, 30)]
+    assert len(q3) == 1 and q3[0].value == Decimal("100.00")

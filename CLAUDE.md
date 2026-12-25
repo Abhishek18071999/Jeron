@@ -37,6 +37,13 @@ dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`)
     `src/lib/us.ts` (`JERON_API_URL_US`, `JERON_US_API_TOKEN`);
   - `src/lib/us-format.ts` holds `usd` and `usSession`, the clock in New York and IST;
   - India's search and palette are shown only on India's pages (`IndiaOnly`).
+- US6 (`docs/plans/US6.md`): SEC EDGAR in `app/data/us/edgar.py` (pure; acceptance
+  times read as New York time, checked by `implausible_acceptances`) and
+  `edgar_job.py`. Tables `us_filings` and `us_facts`; first report kept, point in time.
+  It is off until `JERON_US_SEC_USER_AGENT` is set. It feeds
+  `earnings-drift-us-v1` (8-K item 2.02 reaction days through `MarketInputs.results`)
+  and `quality-momentum-us-v1` (`Market.gp_rank`, None for India). Strategies without
+  their inputs are skipped by the US jobs.
 - `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
   volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
   against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after

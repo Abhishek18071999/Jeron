@@ -6,6 +6,8 @@
   report or its report failed;
 - the daily summary (`alerts`) at `JERON_US_SCHEDULE_ALERTS` (21:30 ET: 08:00 IST in
   winter, 07:00 in summer), once per day;
+- SEC EDGAR's filings and facts (`edgar`) on Saturdays at 10:00 ET, only once
+  `JERON_US_SEC_USER_AGENT` is set (US6);
 - on start (`catch_up`): a `backfill` from 2010 when no US bar is stored, then `daily`
   when the newest ready session has no passing report.
 
@@ -98,6 +100,13 @@ def alerts_job(run: Runner = cli.main, now: Callable[[], datetime] = _now) -> in
     return run(["alerts"])
 
 
+def edgar_job(run: Runner = cli.main) -> int | None:
+    """SEC EDGAR filings and facts, weekly, only once a contact is set (US6)."""
+    if not get_settings().us_sec_user_agent.strip():
+        return None
+    return run(["edgar"])
+
+
 def catch_up(
     run: Runner = cli.main,
     now: Callable[[], datetime] = _now,
@@ -147,6 +156,15 @@ def build(scheduler: BaseScheduler) -> BaseScheduler:
             coalesce=True,
             misfire_grace_time=3 * 3600,
         )
+    scheduler.add_job(
+        _safe(edgar_job, "us-edgar"),
+        CronTrigger(day_of_week="sat", hour=10, minute=0, timezone=ET),
+        id="us-edgar",
+        name="us-edgar",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=24 * 3600,
+    )
     return scheduler
 
 

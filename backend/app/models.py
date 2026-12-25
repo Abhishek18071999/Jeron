@@ -914,3 +914,47 @@ class MarketMarker(Base):
 
     market: Mapped[str] = mapped_column(String(8), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UsFiling(Base):
+    """A US company's SEC filing (8-K, 10-Q, 10-K) from EDGAR (US6; the US instance only).
+    Stored once per accession number, never changed. `accepted_at` is when EDGAR
+    accepted it, which decides the session that first trades on it."""
+
+    __tablename__ = "us_filings"
+
+    accession: Mapped[str] = mapped_column(String(32), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    form: Mapped[str] = mapped_column(String(16))
+    filed: Mapped[date] = mapped_column(Date, index=True)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    items: Mapped[str] = mapped_column(String(100), default="")
+    document: Mapped[str] = mapped_column(String(200), default="")
+
+
+class UsFact(Base):
+    """One XBRL figure a US company filed (US6), first-reported only: the earliest
+    filing of each (symbol, name, start, end). Known from `filed` (point in time)."""
+
+    __tablename__ = "us_facts"
+    __table_args__ = (
+        UniqueConstraint(
+            "symbol",
+            "name",
+            "start",
+            "end",
+            name="uq_us_facts_identity",
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    concept: Mapped[str] = mapped_column(String(100))
+    start: Mapped[date | None] = mapped_column(Date)
+    end: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    filed: Mapped[date] = mapped_column(Date)
+    form: Mapped[str] = mapped_column(String(16))
+    accession: Mapped[str] = mapped_column(String(32))

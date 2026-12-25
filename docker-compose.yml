@@ -202,6 +202,7 @@ services:
       JERON_US_SCHEDULE_DAILY_RETRY: ${JERON_US_SCHEDULE_DAILY_RETRY:-22:00}
       JERON_US_SCHEDULE_ALERTS: ${JERON_US_SCHEDULE_ALERTS:-21:30}
       JERON_US_CATCH_UP: ${JERON_US_CATCH_UP:-true}
+      JERON_US_SEC_USER_AGENT: ${JERON_US_SEC_USER_AGENT:-}
     volumes:
       - marketdata-us:/data
       - ./imports-us:/imports

@@ -189,6 +189,7 @@ US_DATA_COMMANDS = (
     "backtest",
     "paper",
     "alerts",
+    "edgar",
 )
 
 
@@ -226,6 +227,14 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
         # Data and the quality report, then the scan (blocked on a FAILed day).
         day = args.date or us.session_for(now, calendar)
         status = us.daily(session, get, day, today, _log)
+        agent = get_settings().us_sec_user_agent.strip()
+        if agent:
+            # The day's 8-K/10-Q/10-K list for the members (US6); facts weekly.
+            from app.data.us.edgar_job import load_edgar, sec_fetcher
+
+            load_edgar(
+                session, sec_fetcher(agent).get, us.members_on(session, day), _log, facts=False
+            )
         if run_us_scan(session, day, log=_log).status == "ok":
             run_us_paper(session, day, log=_log)
         return 1 if status == QualityStatus.FAIL else 0
@@ -235,6 +244,18 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
     if args.command == "paper":
         day = args.date or us.session_for(now, calendar)
         return 0 if run_us_paper(session, day, log=_log).status == "ok" else 1
+    if args.command == "edgar":
+        # SEC EDGAR filings and facts for every S&P 500 member since 2011 (US6). Off
+        # until Abhishek gives a contact for the SEC's User-Agent rule.
+        from app.data.us.edgar_job import NOT_SET, load_edgar, sec_fetcher
+
+        agent = get_settings().us_sec_user_agent.strip()
+        if not agent:
+            _log(NOT_SET)
+            return 2
+        symbols = set(us.member_spans(session))
+        load_edgar(session, sec_fetcher(agent).get, symbols, _log, facts=not args.filings_only)
+        return 0
     if args.command == "alerts":
         # The US daily summary (US5), once per day to the US instance's own channels.
         from app.alerts.us_format import summary_text
@@ -547,6 +568,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("auth-setup", help="make the web login's password hash and TOTP secret")
     sub.add_parser("api-token", help="make the token the web app sends the API")
     sub.add_parser("market", help="which market this instance serves, and its database's mark")
+    p = sub.add_parser("edgar", help="US instance: SEC EDGAR filings and XBRL facts (US6)")
+    p.add_argument("--filings-only", action="store_true", help="8-K/10-Q/10-K list only")
 
     args = parser.parse_args(argv)
     profile = get_settings().profile

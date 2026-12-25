@@ -86,6 +86,7 @@ def test_us_commands():
         "backtest",
         "paper",
         "alerts",
+        "edgar",
     } == US_COMMANDS
 
 

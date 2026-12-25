@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     # On start, the US scheduler backfills an empty database and runs a missed daily
     # (app/us_scheduler.py). Off in CI, so the smoke test never downloads history.
     us_catch_up: bool = True
+    # SEC EDGAR asks every client to name itself with a contact ("Name email"). Empty:
+    # EDGAR is off (US6). Set only by Abhishek, in .env.
+    us_sec_user_agent: str = ""
     # Called when the daily run finishes, for an outside monitor that alerts when the
     # ping doesn't come (e.g. a healthchecks.io check URL). Empty: off.
     heartbeat_url: str = ""

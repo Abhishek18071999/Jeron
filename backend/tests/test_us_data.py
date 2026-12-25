@@ -234,7 +234,12 @@ def test_only_members_are_in_the_universe():
 
 
 def test_us_strategies_are_not_india_s():
-    assert {s.version for s in US_STRATEGIES} == {"momentum-us-v1", "low-vol-us-v1"}
+    assert {s.version for s in US_STRATEGIES} == {
+        "momentum-us-v1",
+        "low-vol-us-v1",
+        "earnings-drift-us-v1",
+        "quality-momentum-us-v1",
+    }
     assert not {s.version for s in STRATEGIES.values()} & {s.version for s in US_STRATEGIES}
     assert all(len(s.grid) == 1 for s in US_STRATEGIES)  # one grid point each
 
@@ -272,3 +277,40 @@ def test_us_engine_costs():
     assert US_ENGINE_COSTS.charges(100_000, "sell").total == pytest.approx(11.2)
     assert (c.stt, c.stamp, c.gst, c.dp) == (0.0, 0.0, 0.0, 0.0)
     assert US_ENGINE_COSTS.slippage_pct(600e6) == 0.02
+
+
+def test_earnings_drift_buys_two_sessions_after_a_top_tenth_reaction():
+    from app.backtest.strategies_us import EARNINGS_DRIFT_US, drift_entries
+
+    m = build_market(synthetic_market_inputs(n_days=320, n_stocks=30))
+    with pytest.raises(ValueError, match="8-K"):
+        drift_entries(m)
+    m.results_reaction = np.full(m.close.shape, np.nan)
+    # 40 ordinary reactions (0.01 to 0.40%), then one big one on day 300 for stock 5.
+    for k in range(40):
+        m.results_reaction[k % 30, 200 + k] = 0.0001 * (k + 1)
+    m.universe[:, :] = True
+    m.median_turnover[:, :] = 1e8
+    m.median_turnover[7, :] = 1e10  # the most traded stock
+    m.results_reaction[5, 300] = 0.08
+    m.results_reaction[7, 300] = 0.09  # as strong, but among the most traded: skipped
+    entries = drift_entries(m)
+    assert entries[5, 301] and not entries[7, 301]
+    assert not entries[5, 300]  # the reaction is known at the close of day 300
+    assert EARNINGS_DRIFT_US.tier.value == "positional"
+
+
+def test_quality_momentum_keeps_momentum_leaders_in_the_profitable_half():
+    from app.backtest.strategies_us import MOMENTUM_US, QUALITY_MOMENTUM_US
+
+    m = build_market(synthetic_market_inputs(n_days=320, n_stocks=30))
+    m.mom_rank = np.full(m.close.shape, 0.95)
+    m.risk_off = np.zeros(len(m.days), dtype=bool)
+    with pytest.raises(ValueError, match="gross profitability"):
+        QUALITY_MOMENTUM_US.condition(m, QUALITY_MOMENTUM_US.default)
+    m.gp_rank = np.full(m.close.shape, 0.2)
+    m.gp_rank[3] = 0.8
+    q = QUALITY_MOMENTUM_US.condition(m, QUALITY_MOMENTUM_US.default)
+    base = MOMENTUM_US.condition(m, MOMENTUM_US.default)
+    assert q[3].any() and q[3].tolist() == base[3].tolist()
+    assert not q[np.arange(30) != 3].any()

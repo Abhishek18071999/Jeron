@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.strategies import may_resume
 from app.backtest.costs_us import US_ENGINE_COSTS
+from app.backtest.job import missing_inputs
 from app.backtest.market import Market
 from app.backtest.strategies_us import US_STRATEGIES
 from app.backtest.us_job import load_us_market
@@ -81,6 +82,12 @@ def run_us_paper(
     outcome = PaperOutcome(day, "ok")
     work: list[tuple[PaperAccount, Any, BacktestRun]] = []
     for strategy in US_STRATEGIES:
+        if latest_backtest(session, strategy) is None and active_account(session, strategy) is None:
+            # Not tested yet (or its EDGAR inputs aren't loaded): nothing to paper-trade.
+            outcome.accounts.append(
+                AccountOutcome(strategy.key, None, "no_backtest", notes=["No US backtest yet."])
+            )
+            continue
         account = active_account(session, strategy)
         if account is not None:
             work.append((account, strategy, session.get_one(BacktestRun, account.backtest_run_id)))
@@ -112,6 +119,12 @@ def run_us_paper(
         market = load_us_market(session, window[0] if window else first, day)
     calendar = nyse_calendar()
     for account, strategy, run in work:
+        missing = missing_inputs(market, strategy)
+        if missing:
+            note = f"Not updated: {missing}."
+            log(f"{strategy.key}: {note}")
+            outcome.accounts.append(AccountOutcome(strategy.key, account.id, "ok", notes=[note]))
+            continue
         result = update_account(
             session,
             account,

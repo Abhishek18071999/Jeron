@@ -20,16 +20,30 @@ from sqlalchemy.orm import Session
 
 from app.backtest.costs_us import US_ENGINE_COSTS
 from app.backtest.engine import PortfolioRules
+from app.backtest.features import Array, percentile_ranks
 from app.backtest.gate_t import after_tax_equity
-from app.backtest.job import _stock, save_evaluation
+from app.backtest.job import _stock, missing_inputs, save_evaluation
 from app.backtest.market import Market, MarketInputs, StockData, build_market
+from app.backtest.strategies import rebalance_days
 from app.backtest.strategies_us import US_STRATEGIES
 from app.backtest.us_free_data import US_UNIVERSE
 from app.backtest.us_rotation import Prices, StudySettings, hold_rule, simulate
 from app.backtest.walkforward import Evaluation, evaluate, make_folds
+from app.calendar.nse import UnknownCalendarYearError
+from app.calendar.nyse import nyse_calendar
+from app.data.events import ResultsDate
 from app.data.provider import CorporateActionRecord
+from app.data.us import edgar
 from app.data.us.pipeline import SOURCE, member_spans, us_instrument_ids
-from app.models import BacktestRun, CorporateAction, DailyBar, IndexBar, Instrument
+from app.models import (
+    BacktestRun,
+    CorporateAction,
+    DailyBar,
+    IndexBar,
+    Instrument,
+    UsFact,
+    UsFiling,
+)
 
 Log = Callable[[str], None]
 WITHHELD = 0.25  # US tax withheld from an Indian resident's dividends
@@ -96,6 +110,61 @@ def _stocks(
     return out
 
 
+def _results(session: Session, symbols: set[str]) -> dict[str, list[ResultsDate]] | None:
+    """Each results 8-K's reaction day (US6), or None when no filing is loaded."""
+    calendar = nyse_calendar()
+    out: dict[str, list[ResultsDate]] = defaultdict(list)
+    found = False
+    for f in session.scalars(select(UsFiling).where(UsFiling.form == "8-K")):
+        found = True
+        if f.symbol not in symbols or edgar.RESULTS_ITEM not in f.items.split(","):
+            continue
+        try:
+            day = edgar.reaction_day(f.accepted_at, calendar)
+        except UnknownCalendarYearError:
+            day = f.filed  # before the NYSE file's years: the filing day
+        out[f.symbol].append(ResultsDate(day, f.filed))
+    return dict(out) if found else None
+
+
+def gp_ranks(session: Session, m: Market) -> Array | None:
+    """Gross profitability (US6) as a percentile of the universe on each monthly
+    rebalance day, from first-reported SEC facts filed before the day. None when no
+    fact is loaded."""
+    rows: dict[str, list[edgar.Fact]] = defaultdict(list)
+    for f in session.scalars(select(UsFact).where(UsFact.name.in_(["gross_profit", "assets"]))):
+        rows[f.symbol].append(
+            edgar.Fact(
+                f.symbol,
+                f.name,
+                f.concept,
+                f.start,
+                f.end,
+                float(f.value),
+                f.filed,
+                f.form,
+                f.accession,
+            )
+        )
+    if not rows:
+        return None
+    rank = np.full(m.close.shape, np.nan)
+    first = rebalance_days(m)[0]
+    for t in np.flatnonzero(first):
+        day = m.days[t]
+        members = list(np.flatnonzero(m.universe[:, t]))
+        values = np.full(len(members), np.nan)
+        for j, s in enumerate(members):
+            facts = rows.get(m.symbols[s])
+            if facts:
+                gp = edgar.gross_profitability(facts, day)
+                if gp is not None:
+                    values[j] = gp
+        if np.any(~np.isnan(values)):
+            rank[np.array(members), t] = percentile_ranks(values)
+    return rank
+
+
 def load_us_market(session: Session, start: date, end: date) -> Market:
     spans = member_spans(session)
     days = sorted(_index(session, "S&P 500", start, end))
@@ -107,8 +176,11 @@ def load_us_market(session: Session, start: date, end: date) -> Market:
         _index(session, "S&P 500", start, end),
         _index(session, "VIX", start, end),
         membership=spans,
+        results=_results(session, set(stocks)),
     )
-    return build_market(inputs, US_UNIVERSE)
+    market = build_market(inputs, US_UNIVERSE)
+    market.gp_rank = gp_ranks(session, market)
+    return market
 
 
 def spy_prices(session: Session, days: list[date]) -> Prices | None:
@@ -189,6 +261,10 @@ def run_us_backtests(
     rules = PortfolioRules(capital=capital, cash_rate_pct=CASH_RATE_PCT)
     runs = []
     for strategy in US_STRATEGIES:
+        missing = missing_inputs(market, strategy)
+        if missing:
+            log(f"{strategy.version}: skipped, {missing}")
+            continue
         mark = time.perf_counter()
         ev = evaluate(market, strategy, rules=rules, costs=US_ENGINE_COSTS)
         ev.summary["market"] = "us"
