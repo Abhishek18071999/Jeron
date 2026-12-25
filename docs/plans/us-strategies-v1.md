@@ -169,3 +169,46 @@ bias. The study is a portfolio simulation of the rules above, not the engine:
 | low-vol-us-v1 | as momentum | US3 |
 | earnings-drift-us-v1 | the above + EDGAR 8-K item 2.02 history | US6 |
 | quality-momentum-us-v1 | the above + EDGAR quarterly financial data, as first reported | US6 |
+
+## Amendment 1 (2026-12-25): the free-data study of the stock families
+Abhishek chose free data only for now. Written and committed before any US stock price
+was downloaded. It changes no rule of any strategy above; it says what the free data
+can and cannot support.
+
+- **Universe used, instead of US2's:** the S&P 500 members on each day, rebuilt from
+  Wikipedia's current list and its change history. Rebuilt backwards from today, from
+  1 January 2011 only. Before 2011 the change history records far fewer changes than
+  the index makes (1-13 a year against 20-30), so earlier membership is not known.
+  Members must also pass US2's price ($5) and 20-day median dollar volume ($20M) rules
+  and have 200 sessions of history. The member count by day is reported; it should stay
+  near 500.
+- **Prices:** Yahoo Finance daily bars, split-adjusted, with dividends, from 4 January
+  2010 to 28 November 2025. Nothing later is requested: the holdout stays unread. A
+  removed member's ticker is used only if Yahoo's history covers its whole membership
+  (a ticker reused by a later company is not taken as the old one). **Members whose
+  data Yahoo no longer has (most acquired or failed companies) are missing.** That is
+  survivorship bias, and it flatters strategies. The share of member-days with data is
+  reported, and every result is labelled "survivorship-biased: research only". No
+  result here can pass the gates or make a strategy live-eligible.
+- **Benchmark and regime:** the S&P 500 total return index (^SP500TR) stands in for the
+  Nifty 500 (buy-and-hold, regimes, relative strength). The S&P 500 price index (^GSPC)
+  and VIX feed the risk-off flag that momentum-us-v1 reads.
+- **Engine settings:** invest tier as registered, capital $100,000, idle cash at 1.5% a
+  year (about the average T-bill rate over 2010-2025). Dividends are credited after the
+  25% US tax withheld.
+- **Engine costs:** the engine's cost model has percentage fields, not per-share ones. So
+  the US costs are approximated as a 0.01% commission with a $1.00 minimum (IBKR's
+  $0.005 a share at a $50 price), 0.0012% a side for the SEC and FINRA fees, and the US
+  slippage buckets by dollar volume. The walk-forward's robustness re-runs (slippage x2,
+  charges x1.5) still apply.
+- **Walk-forward:** the engine's own folds on this window, with out-of-sample testing
+  from about 2013. Its built-in holdout is the last 12 months of the data given
+  (December 2024 to November 2025), which is not the plan's holdout.
+- **Gate T:** on the out-of-sample years, the strategy's ending equity after Indian tax
+  (on its own trades, with `costs_us`) is compared with SPY bought at the out-of-sample
+  start and held, taxed the same way. The strategy's tax is charged at the end, not
+  yearly, which slightly favours the strategy.
+- **Not studied on free data:** earnings-drift-us-v1 and quality-momentum-us-v1 need SEC
+  EDGAR. EDGAR asks every client to declare a contact in its User-Agent, so they wait
+  until Abhishek gives one (`JERON_US_SEC_USER_AGENT`). `low-vol-us-v1`'s "500 most traded"
+  is applied as written, within the S&P 500 universe.
