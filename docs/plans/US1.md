@@ -1,6 +1,6 @@
 # US1: Data you can trust, on free data
 
-Status: built on branch `claude/upbeat-ride-rvipjl`. Abhishek chose free data only for
+Status: built on branch `claude/upbeat-ride-rvipjl`; first real run below. Abhishek chose free data only for
 now, so this is US1 without a paid vendor. Paid survivorship-free data can replace the
 price source later behind the same tables. Decision 0021: everything here runs only in
 the US instance (`JERON_MARKET=us`), on the US database.
@@ -70,6 +70,26 @@ the US instance (`JERON_MARKET=us`), on the US database.
   - the quality report is stored;
   - US commands never touch NSE.
 - India's tests unchanged.
+
+## First real run (2026-12-25, a local US database, real network)
+Dates were kept before the held-out year: `backfill --start 2025-10-01 --end
+2025-11-28`, then `quality` and `daily --date 2025-11-28`.
+
+- `lists`: 503 members today and 815 tickers since 2011, stored as 831 intervals. The
+  same three known oddities were logged: FOX, AGN and UA each named two companies.
+  Exchanges: 424 NYSE, 193 Nasdaq, 7 Cboe BZX, 4 NYSE Arca, 2 NYSE American, and 185
+  no longer listed.
+- `backfill`: 26,018 raw bars. 193 tickers have no data at Yahoo (gone or renamed);
+  2 were skipped as reused or too short.
+- `quality`: WARN on every day from 20 to 28 November 2025, with 97.6-98.0% of the 503
+  members covered. Thanksgiving (27 November) has no report, and the 28th (a 13:00
+  early close) is there.
+- Missing members: AES, AVB, CTRA, DAY, EA, HOLX, K, KVUE, Q, TECH and WBD, all
+  companies taken over or delisted since, whose history Yahoo no longer serves. That is
+  the free data's survivorship gap, on the record each day.
+- Spot checks: the S&P 500 close of 6,849.09 on 28 November 2025 and Apple's $278.85
+  match the published closes; Berkshire is stored as BRK.B.
+- `daily --date 2025-11-28`: WARN (493/503), exit 0.
 
 ## Acceptance checks
 - `docker compose --profile us up`. Then
