@@ -22,8 +22,12 @@ market's database. Never add numbers across markets, never cite one market's evi
 for the other, and keep India's tests and golden numbers unchanged when touching shared
 code. The US instance runs only `US_COMMANDS`: `market`, `api-token`, `auth-setup`,
 `stop-all`, `resume`, US1's data commands `lists`, `backfill`, `quality`, `daily`,
-US2's `scan` and US3's `backtest`. `app/cli.py` (`_us_command`) dispatches them to the
-US jobs, never to NSE's (`docs/plans/US1.md`, `US2.md`, `US3.md`).
+US2's `scan`, US3's `backtest` and US4's `paper`. `app/cli.py` (`_us_command`)
+dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`).
+- `app/paper/us_job.py` paper-trades each US strategy through India's
+  `update_account` (optional `strategy`, `costs`, `signal_options`), in dollars and New
+  York time with no price bands (`SignalContext` fields, India's by default). Research
+  only on free data.
 - `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
   volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
   against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after

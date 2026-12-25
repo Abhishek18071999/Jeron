@@ -300,7 +300,7 @@ def test_the_us_cli_runs_the_us_pipeline(session, monkeypatch, capsys):
     assert "2015-02-23: FAIL (1/3)" in out and "2015-03-02: WARN (2/2)" in out
     assert all("nse" not in u for u in net.urls)
     # India's jobs still refuse to run here.
-    assert cli.main(["paper"]) == 2
+    assert cli.main(["preopen"]) == 2
     # The kill switch works in the US instance, in its own database.
     assert cli.main(["stop-all", "--reason", "testing the US switch"]) == 0
     assert cli.main(["resume"]) == 0
@@ -356,3 +356,37 @@ def test_us_backtests_are_saved_labelled_and_never_live_eligible(session):
         gate = run.summary["gate_t"]
         assert gate["passed"] is None and "no SPY" in gate["note"]  # no SPY stored here
         assert gate["strategy_after_tax"] <= gate["strategy_pre_tax"] + 1e-6
+
+
+def test_us_paper_accounts_trade_in_dollars_and_research_only(session):
+    from app.backtest.market import build_market
+    from app.backtest.us_job import run_us_backtests
+    from app.models import PaperAccount, ScanRun, SignalRecord
+    from app.paper.us_job import run_us_paper
+    from tests.test_backtest_walkforward import synthetic_inputs
+
+    market = build_market(synthetic_inputs(n_days=1300, n_stocks=30))
+    day = market.days[-1]
+    # No US scan for the day: blocked.
+    assert run_us_paper(session, day, market=market).status == "blocked"
+    run_us_backtests(session, market.days[0], day, 100_000.0, market=market)
+    first = market.days[-260]
+    for d in (first, day):
+        session.add(ScanRun(trade_date=d, score_version="tech-us-v1", status="ok", details={}))
+    session.commit()
+    out = run_us_paper(session, first, market=market)
+    assert out.status == "ok"
+    assert {a.strategy_key for a in out.accounts} == {"momentum-us", "low-vol-us"}
+    accounts = session.scalars(select(PaperAccount)).all()
+    assert len(accounts) == 2 and not any(a.live_eligible for a in accounts)
+    later = run_us_paper(session, day, market=market)
+    assert later.status == "ok"
+    signals = session.scalars(select(SignalRecord)).all()
+    assert signals, "the replay should issue signals over 260 sessions"
+    for s in signals:
+        assert s.research_only
+        assert "$" in s.payload["stop"]["reason"] and "₹" not in json.dumps(s.payload)
+        assert "upper circuit" not in s.payload["invalidation"]
+        assert s.payload["data_as_of"].endswith("16:00:00-05:00") or s.payload[
+            "data_as_of"
+        ].endswith("16:00:00-04:00")

@@ -484,12 +484,19 @@ def update_account(
     calendar: TradingCalendar,
     run: BacktestRun,
     now: datetime,
+    *,
+    strategy: Strategy | None = None,
+    costs: CostModel | None = None,
+    signal_options: dict[str, Any] | None = None,
 ) -> AccountOutcome:
-    strategy = STRATEGIES[account.strategy_key]
+    """Replays one paper account to `day`. `strategy`, `costs` and `signal_options`
+    (`SignalContext`'s currency, clock and price-band fields) default to India's; the US
+    instance's paper job passes its own (decision 0021)."""
+    strategy = strategy or STRATEGIES[account.strategy_key]
     # Accounts opened before engine-v3 stored neither rule and keep engine-v2's fill and
     # no band check, so their replay doesn't change.
     rules = PortfolioRules(**{"zone_touch_fill": True, "min_band_pct": None, **account.rules})
-    costs = CostModel()
+    costs = costs or CostModel()
     m = market
     start, end = m.day_index(account.start_date), m.day_index(day)
     params = {k: float(v) for k, v in account.params.items()}
@@ -537,6 +544,7 @@ def update_account(
             notes=notes_for.get(id(order), [])
             + ([calendar_note] if calendar_note else [])
             + stopped,
+            **(signal_options or {}),
         )
         try:
             signal = build_signal(m, order, ctx)

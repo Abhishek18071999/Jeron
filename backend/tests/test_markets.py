@@ -57,7 +57,6 @@ def test_us_profile():
 @pytest.mark.parametrize(
     "command",
     [
-        "paper",
         "preopen",
         "weekly",
         "tradebook",
@@ -86,6 +85,7 @@ def test_us_commands():
         "daily",
         "scan",
         "backtest",
+        "paper",
     } == US_COMMANDS
 
 
@@ -93,7 +93,7 @@ def test_cli_refuses_an_india_job_on_the_us_instance(monkeypatch, capsys):
     monkeypatch.setenv("JERON_MARKET", "us")
     get_settings.cache_clear()
     try:
-        assert cli.main(["paper"]) == 2
+        assert cli.main(["preopen"]) == 2
     finally:
         get_settings.cache_clear()
     err = capsys.readouterr().err

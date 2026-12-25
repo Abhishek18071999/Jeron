@@ -179,12 +179,23 @@ def _notify(session: Session, key: str, text: str, subject: str, now: datetime) 
     return _send(session, channels, key, "halt", text, subject, AlertOutcome(None, "ok"), now)
 
 
-US_DATA_COMMANDS = ("market", "lists", "backfill", "quality", "daily", "scan", "backtest")
+US_DATA_COMMANDS = (
+    "market",
+    "lists",
+    "backfill",
+    "quality",
+    "daily",
+    "scan",
+    "backtest",
+    "paper",
+)
 
 
 def _us_command(args: argparse.Namespace, session: Session) -> int:
-    """`lists`, `backfill`, `quality` and `daily` for the US instance (decision 0021)."""
+    """The US instance's jobs (decision 0021): `market`, US1's `lists`, `backfill`,
+    `quality` and `daily`, US2's `scan`, US3's `backtest` and US4's `paper`."""
     from app.data.us import pipeline as us
+    from app.paper.us_job import run_us_paper
     from app.scan.us_job import run_us_scan
 
     profile = get_settings().profile
@@ -213,11 +224,15 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
         # Data and the quality report, then the scan (blocked on a FAILed day).
         day = args.date or us.session_for(now, calendar)
         status = us.daily(session, get, day, today, _log)
-        run_us_scan(session, day, log=_log)
+        if run_us_scan(session, day, log=_log).status == "ok":
+            run_us_paper(session, day, log=_log)
         return 1 if status == QualityStatus.FAIL else 0
     if args.command == "scan":
         day = args.date or us.session_for(now, calendar)
         return 0 if run_us_scan(session, day, log=_log).status == "ok" else 1
+    if args.command == "paper":
+        day = args.date or us.session_for(now, calendar)
+        return 0 if run_us_paper(session, day, log=_log).status == "ok" else 1
     if args.command == "backtest":
         # The US strategies (strategies_us.US_STRATEGIES) on the US database (US3).
         from app.backtest.us_job import run_us_backtests

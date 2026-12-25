@@ -122,7 +122,7 @@ jobs:
           # India's token does not open the US API.
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-token' localhost:8001/instance)" = 401
           # The US instance runs none of India's jobs.
-          ! docker compose --profile us exec -T backend-us python -m app.cli paper
+          ! docker compose --profile us exec -T backend-us python -m app.cli preopen
           docker compose --profile us exec -T backend-us python -m app.cli market | grep -q 'Market: USA'
           # A US instance pointed at India's database refuses it.
           ! docker compose --profile us run --rm -T -e JERON_DATABASE_URL=postgresql+psycopg://jeron:change-me@db:5432/jeron backend-us python -m app.cli market

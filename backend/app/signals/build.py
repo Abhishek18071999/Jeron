@@ -69,6 +69,13 @@ class SignalContext:
     created_at: datetime
     next_session: date  # the entry zone is valid for this session only
     notes: list[str] = field(default_factory=list)
+    # The market's money and clock (decision 0021): India's by default; the US
+    # instance's paper job passes "$", New York time and 16:00.
+    currency_symbol: str = "₹"
+    timezone: ZoneInfo = IST
+    market_close: time = MARKET_CLOSE
+    # India's stocks can lock at a circuit; US stocks have no daily price band.
+    price_bands: bool = True
 
 
 def _value(a: Any, s: int, t: int) -> float:
@@ -235,6 +242,10 @@ def build_signal(
     Raises `pydantic.ValidationError` if the result breaks the schema."""
     s, t = order.s, order.signal_day
     strategy, costs = ctx.strategy, ctx.costs
+
+    def money(value: float) -> str:
+        return f"{ctx.currency_symbol}{value:,.2f}"
+
     tier = TIERS[strategy.tier]
     rules = tier.apply(ctx.rules)
     f = _value(m.factor, s, t)
@@ -244,9 +255,9 @@ def build_signal(
     zone_high = order.zone_high / f
     # engine-v2 accounts buy at the top of the zone if the day trades down to it.
     zone_miss = (
-        f"stays above {_rs(zone_high)} all day"
+        f"stays above {money(zone_high)} all day"
         if rules.zone_touch_fill
-        else f"opens above {_rs(zone_high)}"
+        else f"opens above {money(zone_high)}"
     )
     risk = close - stop
     t1, t2 = close + rules.t1_r * risk, close + rules.t2_r * risk
@@ -269,7 +280,7 @@ def build_signal(
     return Signal(
         signal_id=signal_id or uuid4(),
         created_at=ctx.created_at,
-        data_as_of=datetime.combine(day, MARKET_CLOSE, IST),
+        data_as_of=datetime.combine(day, ctx.market_close, ctx.timezone),
         ticker=m.symbols[s],
         setup_name=strategy.name,
         strategy_version=f"{strategy.version} ({params_label(ctx.params)})",
@@ -285,8 +296,8 @@ def build_signal(
             "price": _d(stop),
             "type": "ATR",
             "reason": (
-                f"{ctx.params['stop_atr']:g} x ATR(14) ({_rs(atr)}) below the signal close "
-                f"{_rs(close)}"
+                f"{ctx.params['stop_atr']:g} x ATR(14) ({money(atr)}) below the signal close "
+                f"{money(close)}"
             ),
         },
         targets={
@@ -294,7 +305,7 @@ def build_signal(
             "t2": _d(t2),
             "basis": (
                 f"+{rules.t1_r:g}R and +{rules.t2_r:g}R from the signal close, R = "
-                f"{_rs(risk)}; after a fill, T1 is +{rules.t1_r:g}R from the fill price"
+                f"{money(risk)}; after a fill, T1 is +{rules.t1_r:g}R from the fill price"
             ),
         },
         risk_reward_t1=_d(reward_risk(t1)),
@@ -307,15 +318,16 @@ def build_signal(
         capital_at_risk=_d((zone_high - stop) * shares),
         exit_plan=(
             f"Stop to breakeven once a close is at or above +{rules.breakeven_r:g}R "
-            f"({_rs(one_r)}); book 50% at T1; trail the rest by {rules.trail_atr:g} x ATR(14) "
+            f"({money(one_r)}); book 50% at T1; trail the rest by {rules.trail_atr:g} x ATR(14) "
             "on closing basis, selling at the next open"
             + (f". {strategy.exit_rule.rstrip('.')}" if strategy.exit_rule else "")
         ),
         time_stop_days=time_stop,
         invalidation=(
             f"Don't buy on {ctx.next_session} if it opens at or below the stop "
-            f"({_rs(stop)}), {zone_miss}, or is locked at the "
-            "upper circuit. After entry, a trade at or below the stop ends the idea; "
+            f"({money(stop)}), {zone_miss}"
+            + (", or is locked at the upper circuit" if ctx.price_bands else "")
+            + ". After entry, a trade at or below the stop ends the idea; "
             f"exit at the next open if it hasn't closed at +{rules.breakeven_r:g}R within "
             f"{time_stop} sessions."
         ),
