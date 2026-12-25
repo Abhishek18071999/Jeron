@@ -15,6 +15,7 @@ from app.api import (
     fundamentals,
     health,
     instance,
+    intel,
     journal,
     market,
     news,
@@ -85,3 +86,4 @@ app.include_router(news.router)
 app.include_router(setup.router)
 app.include_router(strategies.router)
 app.include_router(us.router)
+app.include_router(intel.router)

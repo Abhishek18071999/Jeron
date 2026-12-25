@@ -33,6 +33,7 @@ from app.data import store
 from app.data.nse_lists import INDIA_VIX, NIFTY_50, NIFTY_500
 from app.dates import day_month, weekday_label_year_time
 from app.halt import halt_state
+from app.intel.service import your_stocks
 from app.journal.service import entry_views, pending_signals
 from app.models import (
     Alert,
@@ -166,6 +167,7 @@ def build_digest(session: Session, day: date, web_url: str) -> Digest:
     digest.pending = len(
         pending_signals(session, since=day - timedelta(days=PENDING_DAYS), include_research=False)
     )
+    digest.your_stocks = your_stocks(session, day)
     return digest
 
 
