@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     # The US instance's daily run and its retry (HH:MM, New York time; docs/plans/US1.md).
     us_schedule_daily: str = "18:30"
     us_schedule_daily_retry: str = "22:00"
+    # The US daily summary on Telegram: 21:30 ET is 08:00 IST in winter, 07:00 in summer,
+    # so it arrives in the Indian morning, not at night.
+    us_schedule_alerts: str = "21:30"
     # On start, the US scheduler backfills an empty database and runs a missed daily
     # (app/us_scheduler.py). Off in CI, so the smoke test never downloads history.
     us_catch_up: bool = True

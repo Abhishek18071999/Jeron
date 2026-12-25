@@ -114,6 +114,10 @@ services:
     build: ./web
     environment:
       JERON_API_URL: http://backend:8000
+      # The US instance's API (decision 0021): the US pages read it, never India's.
+      # Unreachable when the `us` profile isn't running; the US pages say so.
+      JERON_API_URL_US: http://backend-us:8000
+      JERON_US_API_TOKEN: ${JERON_US_API_TOKEN:-}
       # The login (make these with `python -m app.cli auth-setup`; .env only).
       JERON_LOGIN_PASSWORD_HASH: ${JERON_LOGIN_PASSWORD_HASH:-}
       JERON_LOGIN_TOTP_SECRET: ${JERON_LOGIN_TOTP_SECRET:-}
@@ -196,6 +200,7 @@ services:
       # The US daily run and its retry, New York time (docs/plans/US1.md).
       JERON_US_SCHEDULE_DAILY: ${JERON_US_SCHEDULE_DAILY:-18:30}
       JERON_US_SCHEDULE_DAILY_RETRY: ${JERON_US_SCHEDULE_DAILY_RETRY:-22:00}
+      JERON_US_SCHEDULE_ALERTS: ${JERON_US_SCHEDULE_ALERTS:-21:30}
       JERON_US_CATCH_UP: ${JERON_US_CATCH_UP:-true}
     volumes:
       - marketdata-us:/data

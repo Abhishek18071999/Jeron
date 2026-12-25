@@ -159,3 +159,47 @@ def test_catch_up_backfills_an_empty_database_then_runs_daily():
     calls.clear()
     assert us_scheduler.catch_up(run, at, lambda: True, lambda d: QualityStatus.PASS) == []
     assert calls == []
+
+
+def test_alerts_job_runs_on_trading_days():
+    calls, run = _recorder()
+    us_scheduler.alerts_job(run, lambda: datetime(2026, 6, 2, 21, 30, tzinfo=ET))
+    us_scheduler.alerts_job(run, lambda: datetime(2026, 6, 6, 21, 30, tzinfo=ET))  # Saturday
+    assert calls == [["alerts"]]
+
+
+def test_us_summary_text():
+    from app.alerts.us_format import FOOTER, summary_text
+
+    assert summary_text({"data": None}).endswith(FOOTER)
+    o = {
+        "data": {
+            "date": "2026-06-02",
+            "status": "warn",
+            "members": 503,
+            "with_bar": 493,
+            "problems": [],
+            "warnings": ["98.0% of the 503 members have a bar"],
+        },
+        "scan": {
+            "date": "2026-06-02",
+            "status": "ok",
+            "universe_size": 490,
+            "rows": [{"symbol": "AAPL", "score": 88.6}, {"symbol": "GM", "score": 89.1}],
+        },
+        "signals": {"date": "2026-06-02", "rows": [{"ticker": "AAPL"}, {"ticker": "KO"}]},
+        "paper": [
+            {
+                "strategy_version": "momentum-us-v1",
+                "equity": 102345.6,
+                "return_pct": 2.3,
+                "open_positions": 4,
+            }
+        ],
+    }
+    text = summary_text(o)
+    assert "2026-06-02 (New York close): data WARN, 493/503" in text
+    assert "Scan: 490 stocks; top: AAPL 89, GM 89" in text
+    assert "Research signals (2): AAPL, KO" in text
+    assert "Paper momentum-us-v1: $102,346 (+2.3%), 4 open" in text
+    assert "₹" not in text and "research only" in text

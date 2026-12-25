@@ -63,7 +63,6 @@ def test_us_profile():
         "fundamentals-fetch",
         "news-label",
         "deals",
-        "alerts",
         "crosscheck",
         "asm-import",
     ],
@@ -86,6 +85,7 @@ def test_us_commands():
         "scan",
         "backtest",
         "paper",
+        "alerts",
     } == US_COMMANDS
 
 

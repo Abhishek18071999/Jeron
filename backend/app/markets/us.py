@@ -15,7 +15,7 @@ from app.markets.profile import Market, MarketProfile
 # to the US jobs by `app.cli`.
 US_COMMANDS = frozenset(
     {"auth-setup", "api-token", "stop-all", "resume", "market"}
-    | {"lists", "backfill", "quality", "daily", "scan", "backtest", "paper"}
+    | {"lists", "backfill", "quality", "daily", "scan", "backtest", "paper", "alerts"}
 )
 
 US = MarketProfile(

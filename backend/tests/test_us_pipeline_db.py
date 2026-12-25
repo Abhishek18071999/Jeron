@@ -390,3 +390,33 @@ def test_us_paper_accounts_trade_in_dollars_and_research_only(session):
         assert s.payload["data_as_of"].endswith("16:00:00-05:00") or s.payload[
             "data_as_of"
         ].endswith("16:00:00-04:00")
+
+
+def test_us_overview_api_and_summary(session, monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.scan import us_job
+
+    lines: list[str] = []
+    net = FakeNet()
+    pipeline.refresh_lists(session, net.get, date(2015, 3, 4), _log(lines))
+    pipeline.daily(session, net.get, date(2015, 3, 4), date(2015, 3, 4), _log(lines))
+    monkeypatch.setattr(us_job, "MIN_HISTORY", 3)
+    monkeypatch.setattr(us_job, "MIN_MEDIAN_DOLLAR_VOLUME", Decimal(0))
+    us_job.run_us_scan(session, date(2015, 3, 4))
+    monkeypatch.delenv("JERON_API_TOKEN", raising=False)
+    client = TestClient(app)
+    body = client.get("/us/overview").json()
+    assert body["market"] == "us" and body["instance"]["currency"] == "USD"
+    assert body["data"]["date"] == "2015-03-04" and body["data"]["status"] == "pass"
+    assert [r["symbol"] for r in body["scan"]["rows"]] and body["scan"]["universe_size"] == 2
+    assert "S&P 500 fund" in body["baseline"]
+    assert client.get("/us/scan").json()["date"] == "2015-03-04"
+    # No alert channel set up: the summary is printed, not sent.
+    assert cli.main(["alerts"]) == 0
+    assert "Jeron USA" in capsys.readouterr().out
+    # India's API never answers the US views.
+    monkeypatch.setenv("JERON_MARKET", "in")
+    get_settings.cache_clear()
+    assert client.get("/us/overview").status_code == 404

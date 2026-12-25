@@ -28,6 +28,15 @@ dispatches them to the US jobs, never to NSE's (`docs/plans/US1.md` to `US4.md`)
   `update_account` (optional `strategy`, `costs`, `signal_options`), in dollars and New
   York time with no price bands (`SignalContext` fields, India's by default). Research
   only on free data.
+- US5 (`docs/plans/US5.md`):
+  - `app/us_overview.py` and `GET /us/overview`, `/us/scan` (`app/api/us.py`, 404
+    outside the US instance);
+  - the US daily summary (`app/alerts/us_format.py`), sent by `alerts` (US) at 21:30 ET;
+  - web: the India | USA `MarketSwitch` and `US_NAV` in `src/components/nav.tsx`; the
+    pages `/us`, `/us/stocks` and `/us/research` read the US API through
+    `src/lib/us.ts` (`JERON_API_URL_US`, `JERON_US_API_TOKEN`);
+  - `src/lib/us-format.ts` holds `usd` and `usSession`, the clock in New York and IST;
+  - India's search and palette are shown only on India's pages (`IndiaOnly`).
 - `app/scan/us_job.py` is the US scan: S&P 500 members, $5 and $20M median dollar
   volume, 200 sessions; India's score versioned `tech-us-v1`, relative strength
   against the S&P 500 TR; blocked on a FAILed or missing report. `daily` runs it after

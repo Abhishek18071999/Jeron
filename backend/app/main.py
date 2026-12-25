@@ -27,6 +27,7 @@ from app.api import (
     setup,
     stocks,
     strategies,
+    us,
     watchlist,
 )
 from app.api.security import ApiGuard
@@ -79,3 +80,4 @@ app.include_router(sections.router)
 app.include_router(news.router)
 app.include_router(setup.router)
 app.include_router(strategies.router)
+app.include_router(us.router)

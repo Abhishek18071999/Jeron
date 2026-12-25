@@ -273,17 +273,27 @@ export function LinkButton({
 export function EmptyState({
   children,
   command,
+  setup = true,
 }: {
   children: React.ReactNode;
   command?: string;
+  // False on the US pages: the Setup page is India's instance.
+  setup?: boolean;
 }) {
   return (
     <div className="rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted">
       <p>{children}</p>
       {command && (
         <p className="mt-1.5">
-          Jeron does this by itself while it runs; <Link href="/setup" className="underline">Setup</Link> shows
-          progress.<span className="sm:hidden"> Nothing to type on your phone.</span>
+          {setup ? (
+            <>
+              Jeron does this by itself while it runs; <Link href="/setup" className="underline">Setup</Link> shows
+              progress.
+            </>
+          ) : (
+            <>Jeron does this by itself while it runs.</>
+          )}
+          <span className="sm:hidden"> Nothing to type on your phone.</span>
           <span className="hidden sm:inline"> To run it now by hand: </span>
           <Command command={command} />
         </p>

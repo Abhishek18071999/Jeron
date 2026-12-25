@@ -4,6 +4,8 @@
   session whose data is ready (`app.data.us.pipeline.session_for`);
 - a retry at `JERON_US_SCHEDULE_DAILY_RETRY` (22:00 ET) only when that session has no
   report or its report failed;
+- the daily summary (`alerts`) at `JERON_US_SCHEDULE_ALERTS` (21:30 ET: 08:00 IST in
+  winter, 07:00 in summer), once per day;
 - on start (`catch_up`): a `backfill` from 2010 when no US bar is stored, then `daily`
   when the newest ready session has no passing report.
 
@@ -88,6 +90,14 @@ def retry_job(
     return run(["daily", "--date", day.isoformat()])
 
 
+def alerts_job(run: Runner = cli.main, now: Callable[[], datetime] = _now) -> int | None:
+    """The US daily summary, on NYSE trading days (stored once per day)."""
+    at = now().astimezone(ET)
+    if not nyse_calendar().is_trading_day(at.date()):
+        return None
+    return run(["alerts"])
+
+
 def catch_up(
     run: Runner = cli.main,
     now: Callable[[], datetime] = _now,
@@ -125,6 +135,7 @@ def build(scheduler: BaseScheduler) -> BaseScheduler:
     for name, job, at in (
         ("us-daily", daily_job, settings.us_schedule_daily),
         ("us-daily-retry", retry_job, settings.us_schedule_daily_retry),
+        ("us-alerts", alerts_job, settings.us_schedule_alerts),
     ):
         hour, minute = _hm(at)
         scheduler.add_job(

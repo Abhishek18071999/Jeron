@@ -188,12 +188,14 @@ US_DATA_COMMANDS = (
     "scan",
     "backtest",
     "paper",
+    "alerts",
 )
 
 
 def _us_command(args: argparse.Namespace, session: Session) -> int:
     """The US instance's jobs (decision 0021): `market`, US1's `lists`, `backfill`,
-    `quality` and `daily`, US2's `scan`, US3's `backtest` and US4's `paper`."""
+    `quality` and `daily`, US2's `scan`, US3's `backtest`, US4's `paper` and US5's
+    `alerts` (the daily summary)."""
     from app.data.us import pipeline as us
     from app.paper.us_job import run_us_paper
     from app.scan.us_job import run_us_scan
@@ -233,6 +235,38 @@ def _us_command(args: argparse.Namespace, session: Session) -> int:
     if args.command == "paper":
         day = args.date or us.session_for(now, calendar)
         return 0 if run_us_paper(session, day, log=_log).status == "ok" else 1
+    if args.command == "alerts":
+        # The US daily summary (US5), once per day to the US instance's own channels.
+        from app.alerts.us_format import summary_text
+        from app.us_overview import overview, summary_day
+
+        day = args.date or summary_day(session)
+        if day is None:
+            _log("No US data yet: nothing to summarise.")
+            return 1
+        text = summary_text(overview(session))
+        channels = channels_from(effective_settings(session))
+        if not channels:
+            _log(NOT_SET_UP)
+            _log(text)
+            return 0
+        outcome = AlertOutcome(day, "ok")
+        alert = _send(
+            session,
+            channels,
+            f"us-digest:{day}",
+            "digest",
+            text,
+            f"Jeron USA {day}",
+            outcome,
+            now,
+            day,
+        )
+        _log(
+            f"US summary for {day}: {alert.status}"
+            + (" (already sent)" if outcome.already_sent else "")
+        )
+        return 0 if alert.status == "sent" else 1
     if args.command == "backtest":
         # The US strategies (strategies_us.US_STRATEGIES) on the US database (US3).
         from app.backtest.us_job import run_us_backtests
