@@ -22,7 +22,16 @@ market's database. Never add numbers across markets, never cite one market's evi
 for the other, and keep India's tests and golden numbers unchanged when touching shared
 code. Until its jobs are built (US1 onwards) the US instance runs only `market`,
 `api-token`, `auth-setup`, `stop-all`, `resume` (`US_COMMANDS`), and its scheduler is
-idle. `GET /instance` says which market an API serves.
+idle. `GET /instance` says which market an API serves. US strategies are pre-registered
+in `docs/plans/us-strategies-v1.md` (five families, one grid point each, and the
+proposed Gate T: after costs and Indian tax, a strategy must beat holding SPY).
+`app/backtest/costs_us.py` holds the US costs (IBKR fixed plan assumed; SEC fee and
+FINRA TAF as dated tables) and the Indian tax on US shares (24 months for long term,
+slab short-term, 12.5% long-term with no exemption, the 25% US dividend withholding
+credited); pure. `app/backtest/us_rotation.py` is a research-only fund-rotation
+simulator for studies before the US engine exists, never saved as runs. The first study
+is `docs/backtests/us-sector-trend-v1/`: data only up to 2025-11-28, holdout untouched;
+it failed Gate T.
 
 ## How it fits together
 

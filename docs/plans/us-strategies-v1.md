@@ -1,7 +1,9 @@
 # US strategies v1: five families, registered before any US data is read
 
 Status: pre-registered on 2026-12-25, before any US price was downloaded or any run on
-US data. Asked for by Abhishek ("make best strategies for the US stock market").
+US data. The rules below are unchanged since. First result: the sector-trend study,
+`docs/backtests/us-sector-trend-v1/report.md`. It failed Gate T: after Indian tax,
+$10,000 became $36,327 against SPY's $58,685. It is research only. Asked for by Abhishek ("make best strategies for the US stock market").
 Market: the US instance only (decision 0021); nothing here is evidence for India, and
 India's results are not evidence for these.
 
