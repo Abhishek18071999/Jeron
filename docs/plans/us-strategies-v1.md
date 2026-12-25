@@ -3,7 +3,10 @@
 Status: pre-registered on 2026-12-25, before any US price was downloaded or any run on
 US data. The rules below are unchanged since. First result: the sector-trend study,
 `docs/backtests/us-sector-trend-v1/report.md`. It failed Gate T: after Indian tax,
-$10,000 became $36,327 against SPY's $58,685. It is research only. Asked for by Abhishek ("make best strategies for the US stock market").
+$10,000 became $36,327 against SPY's $58,685. It is research only. Free-data stock study
+(amendment 1): `docs/backtests/us-stocks-v1/report.md`, survivorship-biased research
+only. Out of sample 2013-2024, momentum-us-v1 made 0.2% a year (2 of 7 gates) and
+low-vol-us-v1 4.2% (5 of 7), against the S&P 500's 13.6%. Both fail Gate T. Asked for by Abhishek ("make best strategies for the US stock market").
 Market: the US instance only (decision 0021); nothing here is evidence for India, and
 India's results are not evidence for these.
 

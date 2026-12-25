@@ -31,7 +31,16 @@ slab short-term, 12.5% long-term with no exemption, the 25% US dividend withhold
 credited); pure. `app/backtest/us_rotation.py` is a research-only fund-rotation
 simulator for studies before the US engine exists, never saved as runs. The first study
 is `docs/backtests/us-sector-trend-v1/`: data only up to 2025-11-28, holdout untouched;
-it failed Gate T.
+it failed Gate T. Free data only for now (Abhishek's choice): `app/data/us/sp500.py`
+rebuilds S&P 500 membership by day from Wikipedia's current list and change table (from
+2011; `ticker_renames.csv` follows renamed members), `app/data/us/yahoo_bars.py` turns
+Yahoo's split-adjusted chart into `StockData` (dividends net of the 25% withheld);
+`MarketInputs.membership` (None for India) keeps the universe to index members.
+`app/backtest/strategies_us.py` is the US registry (`US_STRATEGIES`: momentum-us-v1,
+low-vol-us-v1), separate from India's `STRATEGIES`; `costs_us.US_ENGINE_COSTS` is the
+US costs in the engine's `CostModel` fields; `app/backtest/gate_t.py` is the after-tax
+equity of an engine run (Gate T). Their study, `docs/backtests/us-stocks-v1/`, is
+survivorship-biased research only.
 
 ## How it fits together
 

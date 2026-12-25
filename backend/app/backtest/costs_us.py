@@ -38,7 +38,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from app.backtest.costs import financial_year
+from app.backtest.costs import CostModel, financial_year
 
 MILLION = 1_000_000.0
 
@@ -232,3 +232,24 @@ def estimate_us_share_tax(
         )
         y.loss_carried = st_loss + lt_loss
     return UsTaxEstimate([by_year[fy] for fy in sorted(by_year)])
+
+
+# --- For the engine --------------------------------------------------------------------
+
+# The engine's `CostModel` has percentage fields, not per-share ones, so the US costs
+# are approximated for it (docs/plans/us-strategies-v1.md, amendment 1): IBKR's $0.005 a
+# share is 0.01% at a $50 price, with the $1.00 minimum; the SEC fee and FINRA's TAF on
+# sales (about 0.002% of a sale, recently) are spread as 0.0012% a side; slippage by the
+# 20-day median dollar volume. No STT, stamp duty, GST or DP charge.
+US_ENGINE_COSTS = CostModel(
+    name="us-ibkr-fixed-approx-2026",
+    brokerage_pct=0.01,
+    brokerage_min=1.00,
+    stt_pct=0.0,
+    exchange_pct=0.0012,
+    sebi_per_crore=0.0,
+    stamp_buy_pct=0.0,
+    gst_pct=0.0,
+    dp_per_sale=0.0,
+    slippage_buckets=UsCostModel().slippage_buckets,
+)

@@ -1,0 +1,559 @@
+{
+  "label": "survivorship-biased: research only",
+  "data_sha256": "60b6b6cb0ca59540df9b06369a719f04174ba60b282b26d31d6c667f63f629db",
+  "days": [
+    "2010-01-04",
+    "2025-11-28"
+  ],
+  "membership": {
+    "since": "2011-01-01",
+    "tickers": 815,
+    "unread_change_rows": 0,
+    "checks": [
+      "2015-09-18: FOX added but not a member after it",
+      "2015-03-23: AGN removed but already a member before",
+      "2014-05-01: UA added but not a member after it"
+    ],
+    "members_by_year": {
+      "2011": 500,
+      "2012": 501,
+      "2013": 501,
+      "2014": 501,
+      "2015": 502,
+      "2016": 504,
+      "2017": 505,
+      "2018": 505,
+      "2019": 505,
+      "2020": 505,
+      "2021": 505,
+      "2022": 505,
+      "2023": 503,
+      "2024": 503,
+      "2025": 503
+    }
+  },
+  "coverage": {
+    "stocks_used": 598,
+    "excluded": 217,
+    "excluded_examples": {
+      "ABMD": "Yahoo has no data",
+      "ACE": "Yahoo has no data",
+      "ADS": "Yahoo has no data",
+      "ADT": "data starts 2018-01-19, membership 2012-10-01",
+      "AES": "Yahoo has no data",
+      "AET": "Yahoo has no data",
+      "AGN": "Yahoo has no data",
+      "AKS": "Yahoo has no data",
+      "ALTR": "Yahoo has no data",
+      "ALXN": "Yahoo has no data",
+      "ANDV": "Yahoo has no data",
+      "ANR": "Yahoo has no data",
+      "ANSS": "Yahoo has no data",
+      "APC": "Yahoo has no data",
+      "APOL": "Yahoo has no data",
+      "ARG": "Yahoo has no data",
+      "ARNC": "Yahoo has no data",
+      "ATVI": "Yahoo has no data",
+      "AVB": "Yahoo has no data",
+      "AVP": "Yahoo has no data",
+      "AYE": "Yahoo has no data",
+      "BBBY": "Yahoo has no data",
+      "BCR": "Yahoo has no data",
+      "BEAM": "data starts 2020-02-06, membership 2011-01-01",
+      "BHI": "Yahoo has no data",
+      "BIG": "Yahoo has no data",
+      "BMC": "Yahoo has no data",
+      "BMS": "Yahoo has no data",
+      "BRCM": "Yahoo has no data",
+      "BTU": "data starts 2017-04-03, membership 2011-01-01",
+      "BXLT": "Yahoo has no data",
+      "CA": "Yahoo has no data",
+      "CAM": "data starts 2025-10-06, membership 2011-01-01",
+      "CBE": "Yahoo has no data",
+      "CCE": "Yahoo has no data",
+      "CEG": "data starts 2022-01-19, membership 2011-01-01",
+      "CELG": "Yahoo has no data",
+      "CEPH": "Yahoo has no data",
+      "CERN": "Yahoo has no data",
+      "CFN": "Yahoo has no data"
+    },
+    "member_days_with_data": 0.8416584189366468
+  },
+  "universe_median": 429.0,
+  "exclusions": {
+    "not_eq_series": 0,
+    "low_price": 3567,
+    "low_turnover": 9856,
+    "gsm": 0,
+    "asm": 0,
+    "short_history": 70250,
+    "not_member": 568994
+  },
+  "strategies": {
+    "momentum-us-v1": {
+      "periods": {
+        "data": [
+          "2010-01-04",
+          "2025-11-28"
+        ],
+        "first_tradable": "2011-01-03",
+        "out_of_sample": [
+          "2013-11-29",
+          "2024-11-27"
+        ],
+        "holdout": [
+          "2024-11-29",
+          "2025-11-28"
+        ]
+      },
+      "oos_trades": {
+        "trades": 382,
+        "wins": 127,
+        "win_rate": 0.3325,
+        "avg_r": 0.0222,
+        "expectancy_r": 0.0222,
+        "profit_factor": 0.9071,
+        "net_pnl": -9590.1228,
+        "avg_win_r": 1.6101,
+        "avg_loss_r": -0.7686,
+        "avg_sessions": 63.2958
+      },
+      "oos_curve": {
+        "start_value": 100000.0,
+        "end_value": 102679.5664,
+        "total_return": 0.0268,
+        "cagr": 0.0024,
+        "max_drawdown_pct": 20.8774,
+        "sharpe": -0.077,
+        "volatility": 0.0987,
+        "sessions": 2768
+      },
+      "oos_benchmark_sp500_tr": {
+        "start_value": 3233.72,
+        "end_value": 13152.0801,
+        "total_return": 3.0672,
+        "cagr": 0.1363,
+        "max_drawdown_pct": 33.7905,
+        "sharpe": 0.7391,
+        "volatility": 0.1731,
+        "sessions": 2768
+      },
+      "yearly_returns": {
+        "2013": -0.002927697749445457,
+        "2014": 0.02036567834736913,
+        "2015": -0.09671834440185823,
+        "2016": -0.0013422175491029087,
+        "2017": 0.12545220814869285,
+        "2018": -0.1297156967560924,
+        "2019": 0.061862835968789165,
+        "2020": 0.012413679558359814,
+        "2021": 0.04228154768770498,
+        "2022": -0.07243841159065123,
+        "2023": -0.012764442820181632,
+        "2024": 0.11326466076980557
+      },
+      "benchmark_yearly_returns": {
+        "2013": 0.025317627354634054,
+        "2014": 0.13688358376181653,
+        "2015": 0.013837640885860925,
+        "2016": 0.1195991330631534,
+        "2017": 0.218315915558408,
+        "2018": -0.043842333247031684,
+        "2019": 0.31486361792387174,
+        "2020": 0.18398831564768447,
+        "2021": 0.2870536925932794,
+        "2022": -0.1811088888630299,
+        "2023": 0.2628765952467029,
+        "2024": 0.27346015364659615
+      },
+      "by_regime": {
+        "bull": {
+          "trades": 340,
+          "wins": 113,
+          "win_rate": 0.3324,
+          "avg_r": 0.011,
+          "expectancy_r": 0.011,
+          "profit_factor": 0.8779,
+          "net_pnl": -11329.1075,
+          "avg_win_r": 1.5372,
+          "avg_loss_r": -0.7487,
+          "avg_sessions": 63.1029
+        },
+        "sideways": {
+          "trades": 42,
+          "wins": 14,
+          "win_rate": 0.3333,
+          "avg_r": 0.1133,
+          "expectancy_r": 0.1133,
+          "profit_factor": 1.1663,
+          "net_pnl": 1738.9847,
+          "avg_win_r": 2.1991,
+          "avg_loss_r": -0.9296,
+          "avg_sessions": 64.8571
+        }
+      },
+      "deflated_sharpe": 0.3992,
+      "gates": [
+        {
+          "key": "expectancy",
+          "label": "Expectancy above 0.15R",
+          "value": "0.022R",
+          "passed": false
+        },
+        {
+          "key": "profit_factor",
+          "label": "Profit factor at least 1.3",
+          "value": "0.91",
+          "passed": false
+        },
+        {
+          "key": "drawdown",
+          "label": "Max drawdown at most 20%",
+          "value": "20.9%",
+          "passed": false
+        },
+        {
+          "key": "trades",
+          "label": "At least 100 trades",
+          "value": "382",
+          "passed": true
+        },
+        {
+          "key": "regimes",
+          "label": "Positive in at least 2 of 3 regimes",
+          "value": "bull, sideways",
+          "passed": true
+        },
+        {
+          "key": "benchmark",
+          "label": "Better risk-adjusted return (Sharpe) than buy-and-hold Nifty 500",
+          "value": "-0.08 vs 0.74",
+          "passed": false
+        },
+        {
+          "key": "holdout",
+          "label": "Final 12-month holdout has positive expectancy",
+          "value": "-0.218R over 54 trades",
+          "passed": false
+        }
+      ],
+      "confidence_rating": null,
+      "profile": {
+        "sortino": -0.101,
+        "max_losing_streak": 27,
+        "max_winning_streak": 9,
+        "longest_underwater_sessions": 1721,
+        "max_drawdown_sessions": 1448,
+        "recovery_sessions": null,
+        "exposure_pct": 56.6558,
+        "trades_per_year": 34.79,
+        "turnover": 2.3732
+      },
+      "holdout_internal": {
+        "trades": {
+          "trades": 54,
+          "wins": 17,
+          "win_rate": 0.3148,
+          "avg_r": -0.2176,
+          "expectancy_r": -0.2176,
+          "profit_factor": 0.482,
+          "net_pnl": -6525.8219,
+          "avg_win_r": 0.9078,
+          "avg_loss_r": -0.7347,
+          "avg_sessions": 38.3519
+        },
+        "curve": {
+          "start_value": 102679.5664,
+          "end_value": 91434.7272,
+          "total_return": -0.1095,
+          "cagr": -0.1103,
+          "max_drawdown_pct": 13.6137,
+          "sharpe": -1.2471,
+          "volatility": 0.1015,
+          "sessions": 251
+        },
+        "benchmark": {
+          "start_value": 13152.0801,
+          "end_value": 15211.1396,
+          "total_return": 0.1566,
+          "cagr": 0.1579,
+          "max_drawdown_pct": 18.7471,
+          "sharpe": 0.7867,
+          "volatility": 0.1903,
+          "sessions": 251
+        }
+      },
+      "exit_reasons": {
+        "stop": 208,
+        "breakeven stop": 127,
+        "trailing stop": 58,
+        "left the momentum leaders": 32,
+        "open at the end": 11
+      },
+      "skipped_entries": {
+        "no free position slot": 1906,
+        "portfolio heat above 6%": 1729,
+        "opened above the entry zone": 35,
+        "stop more than 20% away": 25,
+        "not enough cash": 12,
+        "position too small": 2
+      },
+      "gate_t": {
+        "window": [
+          "2013-11-29",
+          "2024-11-27"
+        ],
+        "strategy_pre_tax": 102679.5664159616,
+        "strategy_indian_tax": 2480.3527701628313,
+        "strategy_after_tax": 100199.21364579877,
+        "strategy_after_tax_cagr": 0.00018092827082827334,
+        "spy_pre_tax": 381858.43322083104,
+        "spy_after_tax": 345983.3924369414,
+        "spy_after_tax_cagr": 0.11944297135435167,
+        "passed": "False",
+        "short_term_sales": 427,
+        "long_term_sales": 0
+      },
+      "live_eligible_ignored": false
+    },
+    "low-vol-us-v1": {
+      "periods": {
+        "data": [
+          "2010-01-04",
+          "2025-11-28"
+        ],
+        "first_tradable": "2011-01-03",
+        "out_of_sample": [
+          "2013-11-29",
+          "2024-11-27"
+        ],
+        "holdout": [
+          "2024-11-29",
+          "2025-11-28"
+        ]
+      },
+      "oos_trades": {
+        "trades": 328,
+        "wins": 155,
+        "win_rate": 0.4726,
+        "avg_r": 0.2993,
+        "expectancy_r": 0.2993,
+        "profit_factor": 1.5082,
+        "net_pnl": 45982.8688,
+        "avg_win_r": 1.6545,
+        "avg_loss_r": -0.9149,
+        "avg_sessions": 94.503
+      },
+      "oos_curve": {
+        "start_value": 100000.0,
+        "end_value": 156897.8317,
+        "total_return": 0.569,
+        "cagr": 0.0419,
+        "max_drawdown_pct": 21.1366,
+        "sharpe": 0.328,
+        "volatility": 0.0928,
+        "sessions": 2768
+      },
+      "oos_benchmark_sp500_tr": {
+        "start_value": 3233.72,
+        "end_value": 13152.0801,
+        "total_return": 3.0672,
+        "cagr": 0.1363,
+        "max_drawdown_pct": 33.7905,
+        "sharpe": 0.7391,
+        "volatility": 0.1731,
+        "sessions": 2768
+      },
+      "yearly_returns": {
+        "2013": 0.034914629055770696,
+        "2014": 0.0049401890616942445,
+        "2015": -0.047722957031348656,
+        "2016": 0.1184110799464575,
+        "2017": 0.1323712542505533,
+        "2018": -0.04429830630388809,
+        "2019": 0.11673710999020592,
+        "2020": -0.04513852114088823,
+        "2021": 0.17115003940018436,
+        "2022": -0.15282698050689747,
+        "2023": 0.029052775858308788,
+        "2024": 0.20221629546889974
+      },
+      "benchmark_yearly_returns": {
+        "2013": 0.025317627354634054,
+        "2014": 0.13688358376181653,
+        "2015": 0.013837640885860925,
+        "2016": 0.1195991330631534,
+        "2017": 0.218315915558408,
+        "2018": -0.043842333247031684,
+        "2019": 0.31486361792387174,
+        "2020": 0.18398831564768447,
+        "2021": 0.2870536925932794,
+        "2022": -0.1811088888630299,
+        "2023": 0.2628765952467029,
+        "2024": 0.27346015364659615
+      },
+      "by_regime": {
+        "bear": {
+          "trades": 88,
+          "wins": 46,
+          "win_rate": 0.5227,
+          "avg_r": 0.4958,
+          "expectancy_r": 0.4958,
+          "profit_factor": 1.3276,
+          "net_pnl": 5160.2492,
+          "avg_win_r": 1.762,
+          "avg_loss_r": -0.8909,
+          "avg_sessions": 124.5568
+        },
+        "bull": {
+          "trades": 218,
+          "wins": 100,
+          "win_rate": 0.4587,
+          "avg_r": 0.1954,
+          "expectancy_r": 0.1954,
+          "profit_factor": 1.5405,
+          "net_pnl": 37723.0177,
+          "avg_win_r": 1.5344,
+          "avg_loss_r": -0.9394,
+          "avg_sessions": 82.3532
+        },
+        "sideways": {
+          "trades": 22,
+          "wins": 9,
+          "win_rate": 0.4091,
+          "avg_r": 0.5425,
+          "expectancy_r": 0.5425,
+          "profit_factor": 1.6291,
+          "net_pnl": 3099.6019,
+          "avg_win_r": 2.4395,
+          "avg_loss_r": -0.7708,
+          "avg_sessions": 94.6818
+        }
+      },
+      "deflated_sharpe": 0.8607,
+      "gates": [
+        {
+          "key": "expectancy",
+          "label": "Expectancy above 0.15R",
+          "value": "0.299R",
+          "passed": true
+        },
+        {
+          "key": "profit_factor",
+          "label": "Profit factor at least 1.3",
+          "value": "1.51",
+          "passed": true
+        },
+        {
+          "key": "drawdown",
+          "label": "Max drawdown at most 20%",
+          "value": "21.1%",
+          "passed": false
+        },
+        {
+          "key": "trades",
+          "label": "At least 100 trades",
+          "value": "328",
+          "passed": true
+        },
+        {
+          "key": "regimes",
+          "label": "Positive in at least 2 of 3 regimes",
+          "value": "bear, bull, sideways",
+          "passed": true
+        },
+        {
+          "key": "benchmark",
+          "label": "Better risk-adjusted return (Sharpe) than buy-and-hold Nifty 500",
+          "value": "0.33 vs 0.74",
+          "passed": false
+        },
+        {
+          "key": "holdout",
+          "label": "Final 12-month holdout has positive expectancy",
+          "value": "0.495R over 28 trades",
+          "passed": true
+        }
+      ],
+      "confidence_rating": null,
+      "profile": {
+        "sortino": 0.4488,
+        "max_losing_streak": 16,
+        "max_winning_streak": 7,
+        "longest_underwater_sessions": 652,
+        "max_drawdown_sessions": 224,
+        "recovery_sessions": 429,
+        "exposure_pct": 72.0707,
+        "trades_per_year": 29.8721,
+        "turnover": 2.2095
+      },
+      "holdout_internal": {
+        "trades": {
+          "trades": 28,
+          "wins": 17,
+          "win_rate": 0.6071,
+          "avg_r": 0.4949,
+          "expectancy_r": 0.4949,
+          "profit_factor": 2.9843,
+          "net_pnl": 12157.3779,
+          "avg_win_r": 1.2807,
+          "avg_loss_r": -0.7197,
+          "avg_sessions": 81.6071
+        },
+        "curve": {
+          "start_value": 156897.8317,
+          "end_value": 164420.8475,
+          "total_return": 0.0479,
+          "cagr": 0.0483,
+          "max_drawdown_pct": 9.3141,
+          "sharpe": 0.3541,
+          "volatility": 0.1078,
+          "sessions": 251
+        },
+        "benchmark": {
+          "start_value": 13152.0801,
+          "end_value": 15211.1396,
+          "total_return": 0.1566,
+          "cagr": 0.1579,
+          "max_drawdown_pct": 18.7471,
+          "sharpe": 0.7867,
+          "volatility": 0.1903,
+          "sessions": 251
+        }
+      },
+      "exit_reasons": {
+        "stop": 155,
+        "breakeven stop": 105,
+        "trailing stop": 76,
+        "open at the end": 13,
+        "no longer among the calmest": 4,
+        "time stop": 3
+      },
+      "skipped_entries": {
+        "no free position slot": 2338,
+        "portfolio heat above 6%": 2206,
+        "not enough cash": 103,
+        "stop more than 20% away": 42,
+        "opened above the entry zone": 22,
+        "position too small": 3
+      },
+      "gate_t": {
+        "window": [
+          "2013-11-29",
+          "2024-11-27"
+        ],
+        "strategy_pre_tax": 156897.83172908644,
+        "strategy_indian_tax": 11899.702351017018,
+        "strategy_after_tax": 144998.12937806943,
+        "strategy_after_tax_cagr": 0.03435208999531092,
+        "spy_pre_tax": 381858.43322083104,
+        "spy_after_tax": 345983.3924369414,
+        "spy_after_tax_cagr": 0.11944297135435167,
+        "passed": "False",
+        "short_term_sales": 387,
+        "long_term_sales": 2
+      },
+      "live_eligible_ignored": false
+    }
+  }
+}
