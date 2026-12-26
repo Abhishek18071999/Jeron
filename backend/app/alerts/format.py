@@ -183,6 +183,9 @@ class Digest:
     halted: str | None = None
     # `paper_first_message` when the account is past the paper-first line.
     paper_first: str | None = None
+    # The stocks I hold and watch: the day's insider trades, deals, good or bad news,
+    # and dates ahead (app/intel/watch.py). Information, not signals.
+    your_stocks: list[str] = field(default_factory=list)
 
 
 def _signal_line(s: DigestSignal) -> str:
@@ -240,6 +243,8 @@ def digest_message(d: Digest) -> str:
         lines.append("• no open positions")
     if d.pending:
         lines.append(f"• {d.pending} live signals waiting for a decision")
+    if d.your_stocks:
+        lines += ["", "Your stocks (information, not signals):", *d.your_stocks]
     if d.web_url:
         lines += ["", d.web_url]
     return "\n".join(lines)

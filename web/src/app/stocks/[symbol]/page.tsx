@@ -9,6 +9,7 @@ import {
   type NewsView,
   type StockDeals,
   type StockDelivery,
+  type StockPlans,
   type StockFundamentals,
   type StockView,
   type Watchlist,
@@ -21,12 +22,13 @@ import { type Level, type Marker, PriceChart } from "./chart";
 import { DealsPanel } from "./deals";
 import { DeliveryPanel } from "./delivery";
 import { FundamentalsPanel } from "./fundamentals";
+import { PlansPanel } from "./plans";
 
 export const dynamic = "force-dynamic";
 
 export default async function StockPage({ params }: { params: Promise<{ symbol: string }> }) {
   const { symbol } = await params;
-  const [result, watch, deals, fundamentals, news, explain, delivery] = await Promise.all([
+  const [result, watch, deals, fundamentals, news, explain, delivery, plans] = await Promise.all([
     getJson<StockView>(`/stocks/${encodeURIComponent(symbol)}?sessions=1000`),
     getJson<Watchlist>("/watchlist"),
     getJson<StockDeals>(`/stocks/${encodeURIComponent(symbol)}/deals`),
@@ -34,6 +36,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
     getJson<NewsView>(`/stocks/${encodeURIComponent(symbol)}/news`),
     getJson<ExplainView>(`/stocks/${encodeURIComponent(symbol)}/explain`),
     getJson<StockDelivery>(`/stocks/${encodeURIComponent(symbol)}/delivery`),
+    getJson<StockPlans>(`/stocks/${encodeURIComponent(symbol)}/plans`),
   ]);
   if (!result.ok) {
     return (
@@ -272,6 +275,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         news={news.ok ? news.data : null}
         empty="No company announcements stored for this stock yet."
       />
+      <PlansPanel data={plans.ok ? plans.data : null} error={plans.ok ? undefined : plans.error} />
       <DeliveryPanel data={delivery.ok ? delivery.data : null} error={delivery.ok ? undefined : delivery.error} />
       <DealsPanel data={deals.ok ? deals.data : null} error={deals.ok ? undefined : deals.error} />
     </main>

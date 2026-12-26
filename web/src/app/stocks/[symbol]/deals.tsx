@@ -4,16 +4,9 @@ import Link from "next/link";
 
 import { Badge, Card, EmptyState, Help, Table, Td, Th, cli, shortDate, signTone } from "@/components/ui";
 import type { DealParty, StockDeals } from "@/lib/api";
+import { crore } from "@/lib/intel";
 
-// ₹ in crore (1 crore = 10 million), or lakh below one crore.
-export const crore = (value: number | string | null | undefined, signed = false) => {
-  if (value === null || value === undefined || value === "") return "-";
-  const n = Number(value);
-  const sign = n < 0 ? "-" : signed && n > 0 ? "+" : "";
-  const a = Math.abs(n);
-  if (a >= 1e7) return `${sign}₹${(a / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 })} cr`;
-  return `${sign}₹${(a / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 })} lakh`;
-};
+export { crore };
 
 const shares = (n: number) => n.toLocaleString("en-IN");
 

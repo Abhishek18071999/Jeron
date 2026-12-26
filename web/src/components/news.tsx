@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Badge, Card, EmptyState, type Tone, shortDate } from "@/components/ui";
 import type { NewsItem, NewsView } from "@/lib/api";
 
-const EVENT_NAMES: Record<string, string> = {
+export const EVENT_NAMES: Record<string, string> = {
   results: "Results",
   guidance: "Guidance",
   order_win: "Order win",
@@ -16,7 +16,7 @@ const EVENT_NAMES: Record<string, string> = {
   other: "Other",
 };
 
-function sentimentBadge(s: number | null): { tone: Tone; text: string } | null {
+export function sentimentBadge(s: number | null): { tone: Tone; text: string } | null {
   if (s === null) return null;
   if (s >= 2) return { tone: "good", text: "very good" };
   if (s === 1) return { tone: "good", text: "good" };

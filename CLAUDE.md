@@ -297,6 +297,20 @@ behaviour by adding a version, not by editing what a stored row meant.
     `service.py` (database; narrations stored in `explanations`, spend in `llm_usage` as
     `explain:<model>` against the news cap). Served at `/stocks/{symbol}/explain`,
     `/stocks/{symbol}/explain/narrate` and `/stocks/compare`.
+  - `app/intel/` company intelligence across the market (`docs/plans/company-intel-v1.md`;
+    information, never a signal, decision 0011). Pure modules:
+    - `money.py`: bulk and block net buying by stock, with same-day traders left out by
+      `deals.parties`; insider buying on the market (a cluster is 2+ insiders); promoter
+      selling.
+    - `pulse.py`: the news pulse, from the news labels and `news_score`; `verdict` is the
+      move against the Nifty 500 around an announcement.
+    - `plans.py`: plan groups from NSE subjects (`PLAN_SUBJECTS` must stay within
+      `SUBJECT_RULES`); board meetings and ex-dates ahead.
+    - `watch.py`: the daily summary's "Your stocks" lines, for held and watched stocks.
+    `service.py` is the database side. Served at `/deals/market`, `/news/pulse`,
+    `/stocks/{symbol}/plans` and `/calendar` (`app/api/intel.py`). Web: `/stocks/money`,
+    `/stocks/news`, `/stocks/calendar` (`src/components/intel.tsx`, `src/lib/intel.ts`) and
+    the stock page's "Plans and dates ahead" card.
   - `app/market/` the market mood (decision 0009): `mood.py` (breadth above the 200-day
     EMA, 52-week highs/lows, the engine's regime filter, attack/normal/defend, sector
     strength; pure) and `service.py` (database). Served at `/market/mood`.

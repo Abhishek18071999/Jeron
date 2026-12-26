@@ -1665,3 +1665,129 @@ export type PortfolioRisk = {
   high_pairs: { a: string; b: string; correlation: number }[];
   notes: string[];
 };
+
+// --- Company intelligence (docs/plans/company-intel-v1.md; backend app/api/intel.py) ---
+
+export type IntelCoverage = { first: string | null; last: string | null; days: number };
+
+export type StockMoney = {
+  symbol: string;
+  name: string | null;
+  net_value: string;
+  bought_value: string;
+  sold_value: string;
+  top_buyer: string | null;
+  top_buyer_value: string;
+  top_seller: string | null;
+  top_seller_value: string;
+  deals: number;
+  block_deals: number;
+  last_day: string;
+};
+
+export type BigDeal = {
+  day: string;
+  symbol: string;
+  name: string | null;
+  kind: string;
+  client: string;
+  side: string;
+  quantity: number;
+  price: string;
+  value: string;
+};
+
+export type InsiderStock = {
+  symbol: string;
+  name: string | null;
+  net_value: string;
+  bought_value: string;
+  sold_value: string;
+  promoter_bought: string;
+  promoter_sold: string;
+  buyers: number;
+  sellers: number;
+  trades: number;
+  other_modes: number;
+  cluster: boolean;
+  last_disclosed: string;
+};
+
+export type MarketMoney = {
+  since: string;
+  day: string;
+  scope: string;
+  scope_words: string;
+  buying: StockMoney[];
+  selling: StockMoney[];
+  biggest: BigDeal[];
+  insider_buying: InsiderStock[];
+  promoter_selling: InsiderStock[];
+  day_trader_deals: number;
+  deals_coverage: IntelCoverage;
+  insider_coverage: IntelCoverage;
+};
+
+export type PulseItem = {
+  day: string;
+  event_type: string;
+  sentiment: number;
+  reason: string;
+  subject: string | null;
+  text: string;
+  verdict_pct: number | null;
+};
+
+export type CompanyPulse = {
+  symbol: string;
+  name: string | null;
+  score: number;
+  good: number;
+  bad: number;
+  latest: string;
+  best: PulseItem | null;
+  worst: PulseItem | null;
+};
+
+export type NewsPulse = {
+  since: string;
+  day: string;
+  scope: string;
+  scope_words: string;
+  event_type: string | null;
+  positive: CompanyPulse[];
+  negative: CompanyPulse[];
+  companies: number;
+  labelled: number;
+  labeller_ready: boolean;
+  note: string | null;
+};
+
+export type DateAhead = {
+  day: string;
+  symbol: string;
+  name: string | null;
+  kind: string;
+  what: string;
+  tags: string[];
+  mine: "held" | "watched" | null;
+};
+
+export type PlanItem = { day: string; subject: string | null; text: string; sentiment: number | null; reason: string };
+
+export type StockPlans = {
+  symbol: string;
+  since: string;
+  groups: { group: string; name: string; items: PlanItem[] }[];
+  ahead: DateAhead[];
+};
+
+export type MarketCalendar = {
+  start: string;
+  end: string;
+  scope: string;
+  scope_words: string;
+  dates: DateAhead[];
+  counts: Record<string, number>;
+  tag_names: Record<string, string>;
+};
