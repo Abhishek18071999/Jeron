@@ -297,6 +297,27 @@ behaviour by adding a version, not by editing what a stored row meant.
     `service.py` (database; narrations stored in `explanations`, spend in `llm_usage` as
     `explain:<model>` against the news cap). Served at `/stocks/{symbol}/explain`,
     `/stocks/{symbol}/explain/narrate` and `/stocks/compare`.
+  - `app/shareholding/` quarterly shareholding patterns, point in time (decision 0022,
+    `docs/plans/shareholding-v1.md`):
+    - `app/data/shareholding.py` (pure) reads NSE's `corporate-share-holdings-master` list
+      and SEBI's shareholding XBRL from June 2018. Percentages come from share counts on
+      SEBI's base (A+B+C2, without depository receipts), and `check` against the list
+      decides whether a filing may be scored.
+    - `history.py` (pure): `known_quarters` (the newest filing broadcast before a
+      moment), `trend` (a year's change, flags), `is_quarter_end` (capital-change filings
+      aren't quarters). Pledges are a % of the promoters' holding: pledge only in newer
+      filings, "pledged or encumbered" in older ones, always labelled.
+    - `job.py`: fetch, gzip cache under `data/shp/`, the resumable backfill
+      (`history-done.txt`), the universe (liquid + Nifty 500 + my stocks), the readers.
+    - Table `shareholding_filings` (one row per record id and broadcast time; a revision
+      is a new row). `shareholding-fetch [--symbol S | --backfill [--limit N]]`, run by
+      the autopilot last, in chunks.
+    - `fund-v2` (`fundamentals/score.py` `fund_score_v2`, `pledge_reject`): fund-v1's
+      points plus rejects above 25% pledged or +10 points in a year. The stock page and
+      Compare show it; `quality-trend-v1` and `momentum-quality-v1` keep fund-v1.
+    - `Market.pledge_pct`, `promoter_change`, `institution_change` (None unless loaded;
+      no strategy reads them yet).
+    - `GET /stocks/{symbol}/shareholding`; the stock page's Shareholding card.
   - `app/intel/` company intelligence across the market (`docs/plans/company-intel-v1.md`;
     information, never a signal, decision 0011). Pure modules:
     - `money.py`: bulk and block net buying by stock, with same-day traders left out by
@@ -357,7 +378,8 @@ behaviour by adding a version, not by editing what a stored row meant.
     history, the first daily run, announcements from stored PR bundles, the news
     backlog, the newest quarterly results once a day (`fundamentals-fetch` over the last
     200 days: fund-v1 expires 200 days after a quarter ends, so without it quality-trend
-    and value-trend stop buying), a backtest of every untested strategy version, then `paper` (the market
+    and value-trend stop buying), a backtest of every untested strategy version, then `paper`,
+    then the shareholding filings (backfill in chunks, then daily; shareholding-v1) (the market
     lane, shared with the scheduler's jobs through `market_lock`); and imports files
     dropped in `imports/` or uploaded (`PUT /imports/{name}`), recognised by their
     columns, filed under `imports/done` or `imports/failed` with a log. Queues
@@ -387,6 +409,7 @@ behaviour by adding a version, not by editing what a stored row meant.
     Financial Results CSVs saved from nseindia.com), `fundamentals-fetch [--start DATE]`
     (quarters from March 2025: NSE's Financial Results list ends at December 2024, later
     ones are in its Integrated Filing list; `docs/plans/fundamentals-fetch-v1.md`),
+    `shareholding-fetch` (shareholding patterns; `app/shareholding/`),
     `fundamentals-reparse [--download]`
     (balance sheets and cash flow of stored filings from the saved XBRL), `news-label`,
     `news-testset`, `news-eval` (news labels, see `app/news/`), `preopen`, `weekly`,

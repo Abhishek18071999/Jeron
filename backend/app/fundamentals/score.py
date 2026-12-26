@@ -5,9 +5,13 @@ points or rules means a new version.
 
 What the quarterly filings can't give is said, not guessed. The balance sheet and cash
 flow of the half-yearly and annual filings are shown beside the score
-(`app/fundamentals/health.py`, fundamentals-v2) but not scored in fund-v1; promoter
-pledges need the shareholding filings, which are not loaded. Of the spec's hard rejects
-only a qualified audit opinion is scored.
+(`app/fundamentals/health.py`, fundamentals-v2) but not scored. fund-v1's only hard
+reject is a qualified audit opinion.
+
+fund-v2 (shareholding-v1, decision 0022) is fund-v1's points with the spec's pledge
+rejects from the quarterly shareholding filings: more than 25% of the promoters' holding
+pledged, or the pledge up 10 points or more of it in a year. Strategies registered on
+fund-v1 keep it; the stock page and Compare show fund-v2.
 
 Pure module: no database.
 """
@@ -17,6 +21,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 FUND_SCORE_VERSION = "fund-v1"
+FUND_SCORE_V2 = "fund-v2"
+# fund-v2's shareholding rejects (decision 0022), in % of the promoters' holding.
+PLEDGE_REJECT_PCT = 25.0
+PLEDGE_RISE_REJECT_PCT = 10.0
 # The newest quarter must have ended within this many days, else the data is stale
 # (results are due 45 days after a quarter, 60 after the year).
 STALE_DAYS = 200
@@ -240,3 +248,60 @@ def score_with_history(
         if pe is not None:
             history.append(pe)
     return fund_score(quarters, as_of, close_on.get(as_of), history)
+
+
+def pledge_reject(
+    pledge_pct: float | None,
+    basis: str | None,
+    pledge_change: float | None,
+    change_basis: str | None,
+) -> str | None:
+    """fund-v2's shareholding hard reject, in words, or None. Percentages are of the
+    promoters' holding; `basis` says whether the filing separates pledges from other
+    encumbrances (newer filings) or not."""
+    if pledge_pct is not None and pledge_pct > PLEDGE_REJECT_PCT:
+        return (
+            f"{pledge_pct:.1f}% of the promoters' shares are {basis}: above "
+            f"{PLEDGE_REJECT_PCT:.0f}%."
+        )
+    if pledge_change is not None and pledge_change >= PLEDGE_RISE_REJECT_PCT:
+        return (
+            f"Pledge up {pledge_change:.1f} points of the promoters' holding in a year "
+            f"({change_basis}): rising sharply."
+        )
+    return None
+
+
+def fund_score_v2(
+    v1: FundScore,
+    *,
+    known: bool,
+    pledge_pct: float | None = None,
+    basis: str | None = None,
+    pledge_change: float | None = None,
+    change_basis: str | None = None,
+) -> FundScore:
+    """fund-v2 from a fund-v1 score: the same points, plus the pledge rejects when the
+    stock's shareholding is known (`known`). Without it nothing is rejected, and the
+    notes say pledges weren't checked."""
+    reject = pledge_reject(pledge_pct, basis, pledge_change, change_basis) if known else None
+    notes = [n for n in v1.notes if not n.startswith("Not covered yet")]
+    notes.append(
+        "Not covered yet: ROE, ROCE, debt and cash flow."
+        if known
+        else "Not covered yet: ROE, ROCE, debt, cash flow; no shareholding filing loaded, so "
+        "pledges weren't checked."
+    )
+    facts = dict(v1.facts)
+    if known:
+        facts["pledge_pct"] = pledge_pct
+        facts["pledge_change"] = pledge_change
+    return FundScore(
+        v1.score,
+        v1.quality,
+        v1.valuation,
+        v1.rejected or reject,
+        facts,
+        notes,
+        version=FUND_SCORE_V2,
+    )

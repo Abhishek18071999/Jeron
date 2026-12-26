@@ -273,6 +273,48 @@ class Announcement(Base):
     source: Mapped[str] = mapped_column(String(32))
 
 
+class ShareholdingFiling(Base):
+    """A company's quarterly shareholding pattern as NSE broadcast it (shareholding-v1,
+    docs/plans/shareholding-v1.md): promoter holding, pledged and encumbered promoter
+    shares, foreign and domestic institutions, mutual funds, public and retail. Rows are
+    added, never changed: a revision is a new row with its own broadcast time, and the
+    figures are known from `broadcast_at`, not from the quarter end. Percentages are
+    percent of all shares, worked out from the filing's share counts; before the June 2018
+    quarter only the list's promoter and public percentages exist (`format` is None)."""
+
+    __tablename__ = "shareholding_filings"
+    __table_args__ = (
+        UniqueConstraint("record_id", "broadcast_at", name="uq_shareholding_filings_identity"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    record_id: Mapped[str] = mapped_column(String(32))
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    isin: Mapped[str | None] = mapped_column(String(16))
+    quarter_end: Mapped[date] = mapped_column(Date, index=True)
+    broadcast_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    submitted_on: Mapped[date | None] = mapped_column(Date)
+    revised: Mapped[bool] = mapped_column(Boolean, default=False)
+    list_promoter_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    list_public_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    xbrl_url: Mapped[str | None] = mapped_column(String(300))
+    format: Mapped[str | None] = mapped_column(String(8))  # "2018" / "2022"; None: list only
+    total_shares: Mapped[int | None] = mapped_column(BigInteger)
+    promoter_shares: Mapped[int | None] = mapped_column(BigInteger)
+    pledged_shares: Mapped[int | None] = mapped_column(BigInteger)  # pledge only, in newer filings
+    encumbered_shares: Mapped[int | None] = mapped_column(BigInteger)  # pledged or encumbered
+    promoter_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    public_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    fii_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    dii_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    mf_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    retail_pct: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    # What `data.shareholding.check` found; a filing with problems is never scored.
+    problems: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    source: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class BlockDeal(Base):
     """A bulk or block deal NSE published: who bought or sold how many shares, at what
     price, on which day. Rows are added, never changed."""

@@ -31,9 +31,16 @@ from app.data.http import FetchError, NotPublishedError
 from app.data.store import NSE_BARS
 from app.enums import Exchange
 from app.fundamentals.health import Health, health
-from app.fundamentals.score import FundScore, Quarter, known_quarters, score_with_history
+from app.fundamentals.score import (
+    FundScore,
+    Quarter,
+    fund_score_v2,
+    known_quarters,
+    score_with_history,
+)
 from app.models import DailyBar, FinancialResult, Instrument
 from app.news.job import liquid_years
+from app.shareholding.job import stock_trend
 
 IST = ZoneInfo("Asia/Kolkata")
 OCF = "CashFlowsFromUsedInOperatingActivities"
@@ -434,8 +441,8 @@ def _closes(session: Session, symbol: str, days: Sequence[date]) -> dict[date, f
 def stock_fundamentals(
     session: Session, symbol: str, day: date | None = None
 ) -> StockFundamentals | None:
-    """The fundamental score as known at the end of `day` (default today). None when no
-    results are loaded for the stock."""
+    """The fundamental score (fund-v2: fund-v1 with the pledge rejects) as known at the
+    end of `day` (default today). None when no results are loaded for the stock."""
     day = day or datetime.now(IST).date()
     as_of = datetime.combine(day + timedelta(days=1), time(0), tzinfo=IST)
     quarters = quarters_known(session, [symbol], as_of).get(symbol, [])
@@ -444,11 +451,17 @@ def stock_fundamentals(
     filed = [q.disseminated_at.date() for q in quarters]
     closes = _closes(session, symbol, [*filed[-20:], day])
     price = closes.get(day)
-    return StockFundamentals(
-        symbol,
-        day,
-        price,
+    # fund-v2 (decision 0022): fund-v1's points with the pledge rejects from the
+    # shareholding filings known at the same moment.
+    held = stock_trend(session, symbol, as_of)
+    latest = held.latest if held else None
+    known = latest is not None and latest.pledge_pct is not None
+    score = fund_score_v2(
         score_with_history(quarters, day, closes),
-        quarters,
-        health(quarters, day, price),
+        known=known,
+        pledge_pct=latest.pledge_pct if latest else None,
+        basis=latest.pledge_basis if latest else None,
+        pledge_change=held.pledge_change if held else None,
+        change_basis=held.pledge_change_basis if held else None,
     )
+    return StockFundamentals(symbol, day, price, score, quarters, health(quarters, day, price))

@@ -58,6 +58,7 @@ from app.models import (
 from app.news import job as news_job
 from app.scan.job import ASM
 from app.scan.universe import UniverseRules
+from app.shareholding import job as shp_job
 
 Log = Callable[[str], None]
 _CHUNK = 300
@@ -304,6 +305,11 @@ def load_inputs(
             else None
         ),
         delivery=delivered if has_delivery else None,
+        shareholding=(
+            shp_job.filings(session, [s.symbol for s in stocks])
+            if shp_job.loaded(session)
+            else None
+        ),
     )
 
 

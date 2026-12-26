@@ -140,7 +140,10 @@ def test_api(empty_session):
     import_results(s, _refs(), FakeArchive())
     client = TestClient(app)
     body = client.get("/stocks/reliance/fundamentals").json()
-    assert body["symbol"] == "RELIANCE" and body["version"] == "fund-v1"
+    # The stock page shows fund-v2: fund-v1's points with the pledge rejects (decision
+    # 0022). No shareholding loaded: nothing rejected, and the notes say so.
+    assert body["symbol"] == "RELIANCE" and body["version"] == "fund-v2"
+    assert body["rejected"] is None and "pledges weren't checked" in body["notes"][-1]
     assert body["quarters"][0]["period_end"] == "2024-12-31"
     assert body["quarters"][0]["filed"] == "2025-01-16"
     # fundamentals-v2: the December quarter has no balance sheet; the block is there.
@@ -208,3 +211,36 @@ def test_reparse_fills_the_balance_sheet_from_saved_files(empty_session, tmp_pat
     q = quarters_known(s, ["TCS"], datetime(2025, 1, 1, tzinfo=IST))["TCS"][-1]
     assert q.equity == 1014950000000.0 and q.cash == 81550000000.0
     assert q.ocf_ytd == 219990000000.0
+
+
+def test_the_stock_page_rejects_a_heavy_pledge(empty_session):
+    """fund-v2 on the stock page: 40% of the promoters' shares pledged or encumbered, as
+    known from the shareholding filing broadcast before the day."""
+    from app.models import ShareholdingFiling
+
+    s = empty_session
+    _setup(s, {"RELIANCE": "Reliance Industries Limited"})
+    import_results(s, _refs(), FakeArchive())
+    s.add(
+        ShareholdingFiling(
+            record_id="1",
+            symbol="RELIANCE",
+            quarter_end=date(2024, 12, 31),
+            broadcast_at=datetime(2025, 1, 10, 17, 0, tzinfo=IST),
+            revised=False,
+            format="2022",
+            total_shares=2000,
+            promoter_shares=1000,
+            encumbered_shares=400,
+            promoter_pct=50,
+            public_pct=50,
+            problems=[],
+            source="test",
+        )
+    )
+    s.commit()
+    found = stock_fundamentals(s, "RELIANCE", date(2025, 1, 17))
+    assert found is not None and found.score.version == "fund-v2"
+    assert found.score.rejected == (
+        "40.0% of the promoters' shares are pledged or encumbered: above 25%."
+    )

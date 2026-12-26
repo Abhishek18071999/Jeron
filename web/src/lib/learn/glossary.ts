@@ -32,6 +32,8 @@ export const GLOSSARY: Term[] = [
   { term: "Ex-date", meaning: "The first day a buyer no longer gets the dividend or bonus.", lesson: "corporate-actions" },
   { term: "Expectancy", meaning: "Average result per trade in R: win rate × average win − loss rate × average loss.", lesson: "expectancy" },
   { term: "fund-v1", meaning: "Jeron's 0–100 fundamental score: 70 for quality, 30 for valuation.", lesson: "fund-score" },
+  { term: "fund-v2", meaning: "fund-v1's points plus the pledge rejects from the shareholding filings: more than 25% of the promoters' shares pledged, or 10 points more pledged than a year before. The stock page shows it; strategies registered on fund-v1 keep fund-v1.", lesson: "fund-score" },
+  { term: "Pledged promoter shares", meaning: "Shares the promoters have given to lenders as security. If the price falls, lenders can sell them, which can push it down further. Jeron shows them as a share of the promoters' holding and of all shares." },
   { term: "Gap", meaning: "A jump in price overnight, leaving a range that never traded. Stops can't fill inside a gap.", lesson: "stops-and-gaps" },
   { term: "GTT", meaning: "Good till triggered: a Zerodha order that waits up to a year for its trigger price.", lesson: "stops-and-gaps" },
   { term: "Heat", meaning: "The total you would lose if every open stop were hit. Jeron's limit is 6% of capital.", lesson: "risk-and-position-size" },

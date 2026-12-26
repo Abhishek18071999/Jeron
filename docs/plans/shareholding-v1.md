@@ -1,8 +1,54 @@
 # shareholding-v1: promoter holding, pledges and institutional trend, point in time
 
-Status: **plan, waiting for Abhishek's go-ahead.** No code yet. This is Priority 1 of the
-gap-closing brief (26 Dec 2026). India (NSE) only; the US instance is untouched (decision
-0021).
+Status: **built** on branch `claude/upbeat-ride-rvipjl` (plan approved by Abhishek on
+26 Dec 2026, thresholds as proposed). This is Priority 1 of the gap-closing brief. India
+(NSE) only; the US instance is untouched (decision 0021). Decision **0022** records the
+rules.
+
+## What building it found (on real filings)
+
+- **The base.** Holding percentages are worked out on SEBI's base "(A+B+C2)", which
+  leaves out shares underlying depository receipts. Suzlon (GDRs) showed it: on all its
+  shares its promoters held 19.79%; on SEBI's base 19.82%, NSE's figure. The first run
+  flagged 8 of its 54 filings until the base was fixed.
+- **Capital-change filings.** Companies file within 10 days of a capital change (a
+  rights or preferential issue), dated that day, between quarters. They are the newest
+  figures but not quarters (`history.is_quarter_end`): "promoters fell in 3 of 4
+  quarters" counts quarter ends only, and the card labels them.
+- **Pledge-only figures** are in newer filings (seen from 2025). Older ones, as late as
+  June 2024, file only "pledged or otherwise encumbered".
+- **Revisions** replace the original in NSE's list with the revision's broadcast time
+  (GMR's June 2024 quarter: filed July 2024, list row January 2025). So the backfill
+  knows a revised quarter from its revision, never early. The daily fetch keeps both
+  rows from now on.
+- **Real histories** read cleanly:
+  - Adani Enterprises, Tata Power and Suzlon: 146 filings, none with a problem;
+  - Suzlon's pledged or encumbered share of the promoters' holding: 76% in 2019, 88.5%
+    in 2020 to 2022, 100% in September 2022, 0% from September 2023 after its debt
+    restructuring.
+
+## Built
+
+- `app/data/shareholding.py`: the list, the XBRL and the checks (pure).
+- `app/shareholding/history.py`: point in time, the trend and the flags (pure).
+- `app/shareholding/job.py`: fetch, store, the gzip cache under `data/shp/`, the universe
+  and the readers. A resumable backfill marks each company done in
+  `data/shp/history-done.txt`.
+- Table `shareholding_filings`, migration `905e7374afa9`.
+- `shareholding-fetch [--symbol S | --backfill [--limit N]]`. Its exit code is 3 when a
+  backfill has companies left.
+- The autopilot's last step: chunks of 40 companies until done, then once a day.
+- `Market.pledge_pct`, `promoter_change` and `institution_change`, via
+  `MarketInputs.shareholding`.
+- `fund-v2`: `fundamentals.score.fund_score_v2` and `pledge_reject`, used by the stock
+  page's `stock_fundamentals`.
+- `GET /stocks/{symbol}/shareholding` and the stock page's Shareholding card: eight
+  filings on wide screens, the latest four on phones.
+- Tests:
+  - `tests/test_shareholding.py` (15, pure, including the point-in-time proofs);
+  - `tests/test_shareholding_db.py` (5);
+  - `tests/test_fundamentals_db.py`: fund-v2 on the stock page and a heavy-pledge reject;
+  - `tests/test_autopilot_db.py`: the steps.
 
 ## Why
 
@@ -139,8 +185,8 @@ No new vendor is added; both hosts are NSE's.
 7. **The hard reject, as a new score version, `fund-v2`.** Changing what a score means
    is a new version (CLAUDE.md). So:
    - `fund-v1` stays exactly as it is. The strategies registered on it
-     (`quality-trend-v1`, `momentum-quality-v1`, `multifactor-v1` and others) keep it, and
-     their stored runs keep their meaning.
+     (`quality-trend-v1` and `momentum-quality-v1`, the only readers of
+     `Market.fund_score`) keep it, and their stored runs keep their meaning.
    - `fund-v2` = `fund-v1` plus the shareholding hard rejects:
      - **pledged above 25% of the promoters' holding**;
      - **or pledged up by 10 percentage points or more over the last four known
@@ -164,7 +210,7 @@ No new vendor is added; both hosts are NSE's.
 
 ## Tests
 
-- `tests/test_shareholding.py` (pure), on fixtures cut from real files:
+- `tests/test_shareholding.py` (pure), on fixtures cut from real files (`tests/fixtures/shp/`):
   - the list JSON for one company;
   - two GMR Airports XBRL quarters, trimmed to the contexts used;
   - Tata Power with no pledge.

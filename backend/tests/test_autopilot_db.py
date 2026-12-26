@@ -20,6 +20,7 @@ from app.exits.job import backup_note
 from app.main import app
 from app.models import BacktestRun, FinancialResult, JournalEntry, ScanRun
 from app.scan.score import SCORE_VERSION
+from app.shareholding.job import BACKFILL_CHUNK, BACKFILL_MORE
 from app.signals.build import IST
 from tests.conftest import requires_db
 from tests.test_alerts_db import empty_session as empty_session  # noqa: F401 - the fixture
@@ -86,6 +87,12 @@ def test_setup_steps_run_in_order_and_once(session):
 
     # Nothing new to test until results or board meetings arrive; then paper once.
     assert _run(session, ran) == "paper"
+    # Last, when nothing else is due: the shareholding histories in chunks (the fake
+    # command says all done), then the new filings once a day (shareholding-v1).
+    assert _run(session, ran) == "shareholding"
+    assert ran[-1] == ["shareholding-fetch", "--backfill", "--limit", str(BACKFILL_CHUNK)]
+    assert _run(session, ran) == "shareholding"
+    assert ran[-1] == ["shareholding-fetch"]
     assert _run(session, ran) is None
 
     for key, s in STRATEGIES.items():
@@ -232,6 +239,7 @@ def test_paper_traded_versions_without_an_evidence_rating_are_backtested_once(se
     session.get_one(BacktestRun, account.backtest_run_id).strategy_version = rs.version
     session.commit()
     assert autopilot.unrated(session) == ["rs-pullback"]
+    autopilot._update(shareholding_checked=TODAY.isoformat())  # its own test covers it
     ran: list[list[str]] = []
     assert _run(session, ran) == "backtest"
     assert ran[-1] == ["backtest", "--strategy", "rs-pullback"]
@@ -284,3 +292,27 @@ def test_the_delivery_history_is_backfilled_once_a_day_until_covered(session):
         store.record_source_file(session, store.NSE_DELIVERY, day, "ok")
     session.commit()
     assert autopilot.delivery_gap(session) is None
+
+
+def test_the_shareholding_backfill_runs_chunk_after_chunk(session):
+    """Exit code BACKFILL_MORE: the next tick runs the next chunk; a refusal waits for
+    tomorrow (shareholding-v1)."""
+    codes = iter([BACKFILL_MORE, BACKFILL_MORE, 1])
+    ran: list[list[str]] = []
+
+    def run(args, log_file):
+        ran.append(list(args))
+        return next(codes) if args[0] == "shareholding-fetch" else 0
+
+    autopilot._update(paper_due=None)
+    store.save_bars(session, store.NSE_BARS, [_bar("AAA", date(2025, 3, 3), 100)])
+    session.add(ScanRun(trade_date=date(2025, 3, 3), score_version=SCORE_VERSION, status="ok"))
+    session.commit()
+    factory = lambda: Session(get_engine())  # noqa: E731
+    for _ in range(6):
+        autopilot.run_market_step(factory, run, today=TODAY)
+    backfills = [a for a in ran if a[0] == "shareholding-fetch"]
+    assert len(backfills) == 3 and all("--backfill" in a for a in backfills)
+    state = autopilot.load_state()
+    assert state["shareholding_checked"] == TODAY.isoformat()
+    assert "shareholding_backfilled" not in state

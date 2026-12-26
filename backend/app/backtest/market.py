@@ -34,6 +34,8 @@ from app.fundamentals.score import (
 from app.news.labels import SCORE_HORIZON_HALF_LIVES, SCORE_SCALE, SCORE_WEIGHTS, DatedLabel
 from app.scan.score import MAX_POINTS
 from app.scan.universe import UniverseRules
+from app.shareholding.history import Holding, trend
+from app.shareholding.history import known_quarters as known_holdings
 
 # A security list counts for this many calendar days (as in the scan).
 SECURITY_LIST_MAX_AGE_DAYS = 7
@@ -132,6 +134,9 @@ class MarketInputs:
     # members are in the universe. None = no membership rule (India: every stock that
     # passes the rules; the US's free-data study: the S&P 500, decision 0021).
     membership: Mapping[str, Sequence[tuple[date | None, date | None]]] | None = None
+    # shareholding-v1: every shareholding filing per symbol (`shareholding.history.Holding`),
+    # oldest broadcast first; None = none loaded.
+    shareholding: Mapping[str, Sequence[Holding]] | None = None
 
 
 @dataclass
@@ -244,6 +249,14 @@ class Market:
     # point in time from SEC filings, as a percentile of the day's universe on monthly
     # rebalance days (quality-momentum-us-v1). None for India.
     gp_rank: Array | None = None
+    # shareholding-v1, point in time (docs/plans/shareholding-v1.md): pledged promoter
+    # shares as % of the promoters' holding (pledged or encumbered where the filing doesn't
+    # separate them), and the change over a year in promoter % and in FII + DII %, in
+    # percentage points. NaN where unknown; None when no shareholding is loaded. No
+    # strategy reads them yet.
+    pledge_pct: Array | None = None
+    promoter_change: Array | None = None
+    institution_change: Array | None = None
 
     @property
     def traded(self) -> Array:
@@ -487,6 +500,7 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
     measures = quality_measures(days, symbols, inputs.fundamentals)
     quality_rank = None if measures is None else quality_ranks(measures, eligible)
     sector_closes = [_index_series(days, inputs.sector_indices.get(n, {})) for n in SECTOR_INDICES]
+    held = shareholding_series(days, symbols, inputs.shareholding)
     return Market(
         days=days,
         symbols=symbols,
@@ -551,6 +565,9 @@ def build_market(inputs: MarketInputs, rules: UniverseRules | None = None) -> Ma
         quality_rank=quality_rank,
         delivery_pct=delivery_pct,
         delivery_ratio=None if delivery_pct is None else delivery_ratios(delivery_pct, volume),
+        pledge_pct=None if held is None else held[0],
+        promoter_change=None if held is None else held[1],
+        institution_change=None if held is None else held[2],
         mf_rank=multifactor_ranks(
             eligible,
             mom_rank,
@@ -1370,3 +1387,42 @@ def delivery_ratios(delivery_pct: Array, volume: Array) -> Array:
     with np.errstate(invalid="ignore", divide="ignore"):
         ratio = short / long
     return np.where(np.isfinite(ratio), ratio, NAN)
+
+
+def shareholding_series(
+    days: Sequence[date],
+    symbols: Sequence[str],
+    shareholding: Mapping[str, Sequence[Holding]] | None,
+) -> tuple[Array, Array, Array] | None:
+    """shareholding-v1, point in time: per stock and day the pledge (% of the promoters'
+    holding) and the year's change in promoter % and in FII + DII % (percentage points),
+    from the filings broadcast up to the day before. A filing broadcast on day F counts
+    from the first session after F, as `fund_scores` treats results filings. NaN where
+    unknown."""
+    if shareholding is None:
+        return None
+    shape = (len(symbols), len(days))
+    pledge, promoter, institutions = np.full(shape, NAN), np.full(shape, NAN), np.full(shape, NAN)
+    for s, symbol in enumerate(symbols):
+        rows = shareholding.get(symbol)
+        if not rows:
+            continue
+        published = sorted({h.broadcast_at.astimezone(_IST).date() for h in rows})
+        for k, filed in enumerate(published):
+            first = bisect_right(days, filed)  # the next session
+            last = bisect_right(days, published[k + 1]) if k + 1 < len(published) else len(days)
+            if first >= last:
+                continue
+            t = trend(
+                known_holdings(rows, datetime.combine(filed + timedelta(days=1), time(0), _IST))
+            )
+            if t.latest is None:
+                continue
+            for out, value in (
+                (pledge, t.latest.pledge_pct),
+                (promoter, t.promoter_change),
+                (institutions, t.institution_change),
+            ):
+                if value is not None:
+                    out[s, first:last] = value
+    return pledge, promoter, institutions
