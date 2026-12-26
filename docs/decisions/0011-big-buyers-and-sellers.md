@@ -43,6 +43,7 @@ market are the informative part.
 
 **Not done.** Quarterly shareholding patterns (FII/DII/mutual fund trends): NSE serves
 them per company and quarter from www.nseindia.com only, and they are weeks old when
-published. A screener CSV export could fill it later, with Abhishek's approval
+published. *(Update 2026-12-26: NSE's list now answers the project's `Fetcher`; they are
+loaded by shareholding-v1, decision 0022.)* A screener CSV export could fill it later, with Abhishek's approval
 (spec section 0.6). Matching deals across symbol changes is not done: deals stay under
 the symbol NSE published them with.

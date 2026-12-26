@@ -26,6 +26,7 @@ from app.api import (
     sections,
     settings,
     setup,
+    shareholding,
     stocks,
     strategies,
     us,
@@ -87,3 +88,4 @@ app.include_router(setup.router)
 app.include_router(strategies.router)
 app.include_router(us.router)
 app.include_router(intel.router)
+app.include_router(shareholding.router)

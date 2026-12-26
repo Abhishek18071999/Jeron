@@ -11,7 +11,9 @@ Two lanes, so a long import never holds up the daily run:
   strategies that read fund-v1 or earnings yield never run on expired scores), a backtest of
   every strategy version that has none (and of quality-trend after new results, and once
   more of a paper-traded version whose newest run has no evidence rating), then
-  `paper`;
+  `paper`; last, when nothing else is due, the shareholding filings (shareholding-v1):
+  the universe's histories in chunks of `shareholding.job.BACKFILL_CHUNK` companies until
+  done, then once a day the new filings;
 - the imports lane: each file in the imports folder (the `imports` folder next to
   docker-compose.yml, or uploaded on the Setup page) is recognised by its columns and
   imported with its CLI command, then moved to `imports/done` or `imports/failed` with
@@ -47,6 +49,7 @@ from app.data import store
 from app.data.deals import is_insider_file
 from app.data.pipeline import ANNOUNCEMENTS_SOURCE
 from app.models import BacktestRun, DailyBar, PaperAccount, ScanRun, SourceFile
+from app.shareholding.job import BACKFILL_CHUNK, BACKFILL_MORE
 from app.signals.build import IST
 
 # delivery-v1: the delivery history counts as loaded once it covers this share of the
@@ -458,6 +461,21 @@ def next_step(session: Session, today: date, news_on: bool) -> Step | None:
         return Step("backtest", f"Backtesting {', '.join(keys)}.", args)
     if state.get("paper_due"):
         return Step("paper", "Opening paper accounts for the new backtests.", ["paper"])
+    if state.get("shareholding_checked") != today.isoformat():
+        # Last, so a long backfill never delays the first backtests; in chunks, so the
+        # daily run waits at most one chunk for the market lane.
+        if not state.get("shareholding_backfilled"):
+            return Step(
+                "shareholding",
+                "Loading shareholding histories (promoter holding, pledges, institutions) "
+                f"from NSE, {BACKFILL_CHUNK} companies at a time.",
+                ["shareholding-fetch", "--backfill", "--limit", str(BACKFILL_CHUNK)],
+            )
+        return Step(
+            "shareholding",
+            "Fetching new shareholding filings from NSE.",
+            ["shareholding-fetch"],
+        )
     return None
 
 
@@ -483,6 +501,13 @@ def _finish(step: Step, session: Session, code: int, today: date) -> None:
         _update(backtests_tried=tried, rated=rated, results_changed=None, paper_due=True)
     elif step.name == "paper":
         _update(paper_due=None)
+    elif step.name == "shareholding":
+        if "--backfill" not in step.args:
+            _update(shareholding_checked=today.isoformat())
+        elif code == 0:  # every company's history is in: from now on, once a day
+            _update(shareholding_backfilled=today.isoformat())
+        elif code != BACKFILL_MORE:  # NSE refused: try again tomorrow
+            _update(shareholding_checked=today.isoformat())
 
 
 def run_market_step(

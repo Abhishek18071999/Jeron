@@ -16,6 +16,8 @@ python -m app.cli fundamentals-fetch            # quarterly results from March 2
                                                 # (NSE's Integrated Filing list)
 python -m app.cli fundamentals-reparse          # balance sheets and cash flow from saved XBRL
                                                 # (--download: fetch the files not saved)
+python -m app.cli shareholding-fetch            # new shareholding filings (promoters, pledges,
+                                                # institutions); --backfill: whole histories
 python -m app.cli news-label --limit 100        # label news (JERON_NEWS_PROVIDER; needs a key)
 python -m app.cli news-testset                  # write headlines for you to label by hand
 python -m app.cli news-eval testset.csv         # the model's accuracy on your labels
@@ -75,6 +77,7 @@ from app.data.fundamentals import (
 )
 from app.data.http import Fetcher, FetchError, NotPublishedError
 from app.data.nse import NseArchive
+from app.data.shareholding import ShareholdingFormatError
 from app.data.yahoo import YahooClient
 from app.dates import day_time_label
 from app.db import get_engine
@@ -159,6 +162,38 @@ def _auth_setup() -> int:
         "account to a new phone. Changing the password or key logs out every device."
     )
     return 0
+
+
+def _shareholding_fetch(session: Session, args: argparse.Namespace, today: date) -> int:
+    """shareholding-v1. Exit 0 when done, 1 when NSE refused or a filing failed, 3 when a
+    backfill has companies left (the autopilot runs the next chunk)."""
+    from app.shareholding import job as shp
+
+    settings = get_settings()
+    get = Fetcher(min_interval=settings.nse_request_interval).get
+    cache = Path(settings.data_dir) / "shp"
+    try:
+        if args.symbol:
+            symbol = args.symbol.strip().upper()
+            run = shp.backfill(session, get, [symbol], cache, redo=True, log=_log)
+        elif args.backfill:
+            symbols = shp.universe(session, today)
+            run = shp.backfill(session, get, symbols, cache, limit=args.limit, log=_log)
+        else:
+            run = shp.fetch_recent(session, get, today, cache, shp.universe(session, today), _log)
+    except (FetchError, NotPublishedError, ShareholdingFormatError) as exc:
+        _log(f"NSE's shareholding list could not be read: {exc}")
+        return 1
+    _log(
+        f"{run.listed} filings listed: {run.stored} stored ({run.with_problems} with problems), "
+        f"{run.already} already there, {len(run.failed)} failed."
+        + (f" Companies done: {run.companies}; left: {run.remaining}." if args.backfill else "")
+    )
+    for problem in run.failed[:20]:
+        _log(f"  {problem}")
+    if run.failed:
+        return 1
+    return shp.BACKFILL_MORE if args.backfill and run.remaining else 0
 
 
 def _api_token() -> int:
@@ -585,6 +620,19 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     p = sub.add_parser(
+        "shareholding-fetch",
+        help="quarterly shareholding patterns from NSE: promoter holding, pledges, institutions",
+    )
+    p.add_argument("--symbol", help="one company's whole history")
+    p.add_argument(
+        "--backfill",
+        action="store_true",
+        help="whole histories for the universe (liquid stocks, Nifty 500, your stocks), "
+        "resuming where it stopped",
+    )
+    p.add_argument("--limit", type=int, help="with --backfill: at most this many companies")
+
+    p = sub.add_parser(
         "fundamentals-reparse",
         help="fill stored results' balance sheets and cash flow from the saved XBRL files",
     )
@@ -856,6 +904,9 @@ def main(argv: list[str] | None = None) -> int:
             for problem in run.failed[:20]:
                 _log(f"  {problem}")
             return 0 if not run.failed else 1
+
+        if args.command == "shareholding-fetch":
+            return _shareholding_fetch(session, args, today)
 
         if args.command == "backtest":
             run_backtests(session, args.strategy, args.start, args.end, log=_log)

@@ -1791,3 +1791,37 @@ export type MarketCalendar = {
   counts: Record<string, number>;
   tag_names: Record<string, string>;
 };
+
+// --- Shareholding (docs/plans/shareholding-v1.md; backend app/api/shareholding.py) ---
+
+export type ShareholdingQuarter = {
+  quarter_end: string; // the "as on" date: a quarter end, or a capital change's date
+  regular: boolean; // false: filed after a capital change (a rights or preferential issue)
+  filed: string;
+  revised: boolean;
+  promoter_pct: number | null;
+  pledged_of_promoter: number | null;
+  pledged_of_total: number | null;
+  encumbered_of_promoter: number | null;
+  encumbered_of_total: number | null;
+  pledge_basis: string | null;
+  fii_pct: number | null;
+  dii_pct: number | null;
+  mf_pct: number | null;
+  public_pct: number | null;
+  retail_pct: number | null;
+};
+
+export type StockShareholding = {
+  symbol: string;
+  as_of: string;
+  loaded: boolean;
+  quarters: ShareholdingQuarter[];
+  promoter_change: number | null;
+  pledge_change: number | null;
+  pledge_change_basis: string | null;
+  institution_change: number | null;
+  selling_quarters: number;
+  flags: string[];
+  reject: string | null;
+};

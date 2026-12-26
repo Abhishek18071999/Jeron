@@ -45,7 +45,7 @@ export const GROUPS: Group[] = [
   {
     title: "Fundamentals",
     rows: [
-      { label: "Fundamental score", topic: "fundamentals", match: "Fundamental score", lead: "higher", help: "fund-v1, from the published quarterly results: growth, margins and P/E against its own history. 60 or more counts for, under 40 against." },
+      { label: "Fundamental score", topic: "fundamentals", match: "Fundamental score", lead: "higher", help: "fund-v2: fund-v1's points from the published quarterly results (growth, margins and P/E against its own history), and a hard reject when more than 25% of the promoters' shares are pledged or the pledge rose 10 points in a year. 60 or more counts for, under 40 against." },
       { label: "Hard reject", topic: "fundamentals", match: "Fundamental hard reject", help: "A problem that scores the company 0 whatever else is true, such as a qualified audit opinion." },
       { label: "Sales growth (TTM)", topic: "fundamentals", match: "Sales growth", lead: "higher", help: "Trailing-twelve-month sales against the year before. Over 10% counts for; shrinking against." },
       { label: "EPS growth (TTM)", topic: "fundamentals", match: "EPS growth", lead: "higher", help: "Trailing-twelve-month earnings per share against the year before." },

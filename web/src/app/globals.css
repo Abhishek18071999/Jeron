@@ -122,6 +122,10 @@ select option {
   .stack-table thead {
     display: none;
   }
+  /* Rows a stacked table leaves out on phones (older history, kept for wider screens). */
+  .stack-table tr.stack-hide {
+    display: none;
+  }
   .stack-table tr {
     display: block;
     border-bottom: 1px solid var(--line);
