@@ -519,3 +519,20 @@ instance too: `docker compose --profile us up --build` (US API on localhost:8001
 - CI (`.github/workflows/ci.yml`) runs backend checks, web checks, a dependency audit
   (`pip-audit`, `npm audit`), and a Docker Compose
   smoke test. Keep it green.
+
+### India review tools
+
+See docs/decisions/0024-research-review.md for the controls, data limits and browser
+storage. Reproduce the split-sample diagnostic with docs/backtests/selection-stability.md.
+Run npm test, npm run typecheck, npm run lint and npm run build in web. In backend
+run the archive and selection audit tests alongside the normal test suite.
+
+### Offline India backtest audit
+
+From backend run python -m app.backtest.archive_audit ../docs/backtests/runs-2026-11-01
+to compare annualized growth by phase. Strategy equity includes cash interest.
+The index sweep replaces interest with index exposure, ignoring switching costs and
+taxes. CAGR uses elapsed calendar days divided by 365.25, unlike session-based rates. Optionally pass --tri path.csv with date,close
+headers, ISO dates and positive daily Nifty 500 total-return levels. Verify the index
+identity and source yourself. Missing sessions fail the comparison. The archived
+quality-trend run predates the corrected filings and is unsuitable for ranking.

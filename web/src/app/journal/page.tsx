@@ -1,3 +1,4 @@
+import { Discipline } from "@/components/trade-review";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -128,6 +129,7 @@ export default async function Journal({
       <Card title={`Open (${open.length})`}>
         {open.length ? <EntryTable entries={open} open /> : <p className="text-sm text-muted">None.</p>}
       </Card>
+      <Discipline entries={closed} />
       <Card title={`Closed (${closed.length})`}>
         {closed.length ? (
           <EntryTable entries={closed} open={false} />

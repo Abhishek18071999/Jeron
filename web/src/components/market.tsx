@@ -1,3 +1,4 @@
+import { participation } from "@/lib/scenarios";
 import type { MarketMood } from "@/lib/api";
 
 import { Badge, Card, EmptyState, Help, Table, Td, Th, type Tone, cli, pctText, shortDate } from "./ui";
@@ -24,6 +25,7 @@ export function MoodBanner({ mood }: { mood: MarketMood | null }) {
   const b = mood.breadth;
   const r = mood.regime;
   const gap = r?.nifty50 && r.nifty50_ema200 ? (r.nifty50 / r.nifty50_ema200 - 1) * 100 : null;
+  const pulse = participation(mood.sectors, b.pct_above_ema200, r?.day === mood.day ? gap : null);
   return (
     <section
       className={`rounded-xl border px-4 py-3 sm:px-5 ${
@@ -83,6 +85,13 @@ export function MoodBanner({ mood }: { mood: MarketMood | null }) {
           <dd className="inline">{shortDate(mood.day)}</dd>
         </div>
       </dl>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs">
+        <span>{pulse.message} (200-day EMA)</span>
+        <span className="text-muted">Net 52-week highs {num(b.new_highs - b.new_lows)}</span>
+        {pulse.covered > 0 && <span className="text-muted">
+          {pulse.strong} of {pulse.covered} industries with a majority above the EMA (3+ stocks per industry, available EMA data only)
+        </span>}
+      </div>
     </section>
   );
 }

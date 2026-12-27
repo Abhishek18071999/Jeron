@@ -18,6 +18,8 @@ import {
 } from "@/lib/api";
 
 import { signClass } from "../../backtests/format";
+import { Commitments } from "@/components/commitments";
+import { CompanyReview } from "@/components/company-review";
 import { BriefCard } from "./brief";
 import { type Level, type Marker, PriceChart } from "./chart";
 import { DealsPanel } from "./deals";
@@ -269,6 +271,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
           </div>
         </Card>
       </div>
+      <CompanyReview ticker={s.symbol} f={fundamentals.ok ? fundamentals.data : null}
+        h={holders.ok ? holders.data : null} />
       <FundamentalsPanel
         data={fundamentals.ok ? fundamentals.data : null}
         error={fundamentals.ok ? undefined : fundamentals.error}
@@ -280,6 +284,7 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
         empty="No company announcements stored for this stock yet."
       />
       <PlansPanel data={plans.ok ? plans.data : null} error={plans.ok ? undefined : plans.error} />
+      <Commitments key={s.symbol} ticker={s.symbol} quarters={fundamentals.ok ? fundamentals.data.quarters : []} />
       <DeliveryPanel data={delivery.ok ? delivery.data : null} error={delivery.ok ? undefined : delivery.error} />
       <DealsPanel data={deals.ok ? deals.data : null} error={deals.ok ? undefined : deals.error} />
     </main>

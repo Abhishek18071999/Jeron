@@ -1,3 +1,4 @@
+import { Robustness } from "@/components/trade-review";
 import Link from "next/link";
 
 import { EvidenceBadge } from "@/components/strategy-status";
@@ -428,6 +429,7 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
         </p>
       </section>
 
+      <Robustness trades={sortedTrades} points={equity} split={summary.periods.holdout[0]} />
       <EvidenceSection summary={summary} />
 
       <h2 className="mt-8 text-lg font-semibold">Results</h2>

@@ -1,8 +1,14 @@
+import { GrowthScreen } from "@/components/growth-screen";
 import Link from "next/link";
 
 import { Page, PageHeader } from "@/components/ui";
 
 const PAGES = [
+  {
+    href: "/research?growth=1",
+    title: "Long-term discovery",
+    text: "Compare watchlist growth, operating cash, filing warnings and institutional ownership.",
+  },
   {
     href: "/setup",
     title: "Setup",
@@ -50,7 +56,12 @@ const PAGES = [
   },
 ];
 
-export default function Research() {
+export default async function Research({ searchParams }: { searchParams: Promise<{ growth?: string }> }) {
+  const { growth } = await searchParams;
+  if (growth && /^[1-9][0-9]{0,5}$/.test(growth)) return <Page>
+    <PageHeader title="Long-term discovery" subtitle="Watchlist order · six stocks per page · check dates before comparing." />
+    <GrowthScreen page={Number(growth)} />
+  </Page>;
   return (
     <Page>
       <PageHeader

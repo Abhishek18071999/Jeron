@@ -1,3 +1,5 @@
+import { Allocation } from "@/components/assumptions";
+import { SectorShock } from "@/components/sector-shock";
 import Link from "next/link";
 
 import { ActionBadge, BrokerStop, HeatMeter, HoldingCard, SectorBars } from "@/components/portfolio";
@@ -230,6 +232,17 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
             subtitle={`Market value per NSE industry as a share of capital; the line marks the ${pctText(t.sector_cap_pct, 0)} cap`}
           >
             <SectorBars totals={t} />
+          </Card>
+
+          <Card title="Allocation comparison" subtitle="Compare weights under position and industry limits">
+            <Allocation volatility={risk.ok ? Object.fromEntries(risk.data.stocks.map(s => [s.ticker,s.volatility_pct])) : {}}
+              capital={Number(t.capital)} cap={Number(t.sector_cap_pct)}
+              marks={holdings.map(({ ticker, sector, value }) => ({ ticker, sector, value }))} />
+          </Card>
+
+          <Card title="Sector shock"
+            subtitle="Illustrative declines from last recorded values, before any exits. Excludes cash, fees and taxes.">
+            <SectorShock marks={holdings.map(({ ticker, sector, value }) => ({ ticker, sector, value }))} />
           </Card>
 
           {risk.ok && risk.data.stocks.length > 0 && <RiskCard r={risk.data} />}

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import httpx
 
 from app.explain.facts import (
+    FundInputs,
     Kind,
     ScanInputs,
     SignalInputs,
@@ -357,3 +358,9 @@ def test_chat_writers() -> None:
     assert seen[-1]["response_format"] == {"type": "json_object"}
     text, _ = ChatWriter(OllamaLabeller("k", client=client)).write("sys", "user")
     assert text == "{}" and "points" in json.dumps(seen[-1]["format"])
+
+
+def test_cash_conversion_is_a_citable_fact() -> None:
+    fu = FundInputs(None, 0, 0, None, "fund-v1", TODAY, TODAY, {"cash_conversion": 0.63})
+    brief = build_brief(_inputs(fundamentals=fu))
+    assert any("Operating cash" in f.label and f.value == "63.0%" for f in brief.facts)
