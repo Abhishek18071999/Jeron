@@ -156,7 +156,7 @@ def test_trend_over_a_year_on_a_known_pledge_history():
     assert then.pledge_change == pytest.approx(74.86 - 64.82, abs=0.02)
     assert then.pledge_change_basis == "pledged or encumbered"
     assert then.flags[0] == "74.9% of the promoters' shares are pledged or encumbered: above 25%."
-    assert then.flags[1].startswith("Pledge up 10.0 points of the promoters' holding in a year")
+    assert then.flags[1].startswith("Pledged or otherwise encumbered shares up sharply 10.0")
 
 
 def test_known_quarters_never_sees_a_filing_before_its_broadcast():
@@ -267,3 +267,39 @@ def test_a_capital_change_filing_is_the_latest_but_not_a_quarter():
     # Quarter ends 60 -> 59 -> 58 -> 57: three falls, the capital change not a fourth.
     assert full.selling_quarters == 3
     assert "fell in 3 of the last 4 quarters" in full.flags[0]
+
+
+@pytest.mark.parametrize(
+    ("dates", "expected"),
+    [
+        (["2022-12-31", "2023-12-31", "2024-12-31", "2025-12-31"], 0),
+        (["2024-12-31", "2025-03-31", "2025-09-30", "2025-12-31"], 2),
+        (["2024-03-31", "2024-06-30", "2025-09-30", "2025-12-31"], 1),
+        (["2025-02-14"], 0),
+    ],
+)
+def test_missing_quarters_never_count_as_sales(dates, expected):
+    rows = [
+        _filing(
+            date.fromisoformat(d), datetime.fromisoformat(d).replace(tzinfo=IST), 0, str(60 - i)
+        )
+        for i, d in enumerate(dates)
+    ]
+    result = trend(rows)
+    assert result.selling_quarters == expected
+    assert not result.flags
+
+
+@pytest.mark.parametrize("increase", [30, 100])
+def test_pledge_warning_names_the_comparable_measure(increase):
+    old = _filing(date(2024, 12, 31), datetime(2025, 1, 10, tzinfo=IST), 0)
+    new = _filing(date(2025, 12, 31), datetime(2026, 1, 10, tzinfo=IST), increase)
+    mixed = trend([old, dataclasses.replace(new, pledged_shares=0)])
+    assert mixed.flags[0].startswith("Pledged or otherwise encumbered shares")
+    separate = trend(
+        [
+            dataclasses.replace(old, pledged_shares=0),
+            dataclasses.replace(new, pledged_shares=increase),
+        ]
+    )
+    assert separate.flags[0].startswith("Pledged shares up")

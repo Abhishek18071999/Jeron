@@ -521,6 +521,7 @@ def build_brief(i: StockInputs) -> Brief:
         for key, label, scale, unit in (
             ("sales_growth", "Sales growth, TTM vs a year before", 100, "%"),
             ("eps_growth", "EPS growth, TTM vs a year before", 100, "%"),
+            ("cash_conversion", "Operating cash / profit, latest reported year", 100, "%"),
             ("margin", "Net margin, TTM", 100, "%"),
             ("pe", "P/E (TTM)", 1, ""),
             ("pe_percentile", "P/E vs its own history (percentile)", 100, "%"),

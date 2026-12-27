@@ -1,3 +1,4 @@
+import { ExitReview } from "@/components/trade-review";
 import Link from "next/link";
 
 import { RRuler } from "@/components/trade-picture";
@@ -101,6 +102,7 @@ export default async function EntryPage({
         )}
       </Card>
 
+      <ExitReview entry={e} />
       <Card title="Fills">
         {e.fills.length > 0 && (
           <table className="mb-4 w-full text-sm">

@@ -583,6 +583,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       <SetupBanner setup={setupResult.ok ? setupResult.data : null} />
       <DecisionStrip d={d} p={p} mood={mood} live={live} />
       <MoodBanner mood={mood} />
+      <nav aria-label="Research shortcuts" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <Link className="underline" href="/research?growth=1">Long-term discovery</Link>
+        <Link className="underline" href="/portfolio">Allocation and stress</Link>
+        <Link className="underline" href="/journal">Execution review</Link>
+        <Link className="underline" href="/backtests">Strategy evidence</Link>
+      </nav>
       <SectionsStrip sections={sectionsResult.ok ? sectionsResult.data : null} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <MorningBriefing d={d} p={p} />

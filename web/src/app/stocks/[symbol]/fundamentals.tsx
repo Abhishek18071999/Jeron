@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Badge, Card, EmptyState, Help, Stat, Table, Td, Th, pctText, shortDate, signTone } from "@/components/ui";
 import type { FundHealth, StockFundamentals } from "@/lib/api";
 
+import { growth } from "@/lib/quarter-growth";
+
 import { crore } from "./deals";
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "-" : pctText(v * 100, 1, true));
@@ -30,6 +32,7 @@ export function FundamentalsPanel({ data, error }: { data: StockFundamentals | n
     );
   }
   const f = data.facts;
+  const changes = growth(data.quarters);
   return (
     <Card
       title={
@@ -59,6 +62,22 @@ export function FundamentalsPanel({ data, error }: { data: StockFundamentals | n
             <li key={n}>{n}</li>
           ))}
         </ul>
+      )}
+      {changes && (
+        <section className="mt-4 rounded-lg border border-line p-3">
+          <h3 className="text-sm font-medium">Year-on-year growth · {shortDate(data.quarters[0].period_end)}</h3>
+          <div className="my-3 grid gap-3 sm:grid-cols-2">
+            {changes.map(c => (
+              <Stat key={c.field} label={c.field === "revenue" ? "Revenue" : "Net profit"}
+                value={c.now === null ? "Unavailable" : pctText(c.now, 1, true)}
+                sub={c.previous === null ? "Prior quarter unavailable" :
+                  "Prior quarter " + pctText(c.previous, 1, true) +
+                  (c.change === null ? "" : " · " + (c.change > 0 ? "+" : "") + c.change.toFixed(1) + " pp")} />
+            ))}
+          </div>
+          <p className="text-xs text-muted">Each quarter compares with a year earlier on the same reporting basis.
+            A missing figure or nonpositive base leaves growth unavailable. Changes are in percentage points.</p>
+        </section>
       )}
       {data.health && <BalanceSheet health={data.health} />}
       <div className="mt-4 overflow-x-auto">

@@ -1381,6 +1381,7 @@ export type StockFundamentals = {
   notes: string[];
   quarters: FundQuarter[];
   // fundamentals-v2 (docs/plans/fundamentals-v2.md): shown, not scored in fund-v1.
+  financial?: boolean | null;
   health?: FundHealth;
 };
 

@@ -57,6 +57,7 @@ class FundamentalsOut(BaseModel):
     facts: dict[str, float | None]
     notes: list[str]
     quarters: list[QuarterOut]  # newest first, up to 12
+    financial: bool | None
     health: HealthOut
 
 
@@ -87,6 +88,7 @@ def get_fundamentals(symbol: str, session: SessionDep) -> FundamentalsOut:
             )
             for q in reversed(found.quarters[-12:])
         ],
+        financial=found.quarters[-1].financial if found.quarters else None,
         health=HealthOut(
             balance_sheet_as_of=h.balance_sheet_as_of,
             roe=h.roe,

@@ -187,12 +187,18 @@ def trend(quarters: Sequence[Holding]) -> Trend:
     ago = _year_ago(quarters, latest)
     pledge_change, basis = _pledge_change(latest, ago) if ago else (None, None)
     regular = [q for q in quarters if is_quarter_end(q.quarter_end)]
-    last = regular[-5:]
+
+    # Missing filings must neither bridge a gap nor extend the lookback.
+    def quarter_number(h: Holding) -> int:
+        return h.quarter_end.year * 4 + (h.quarter_end.month - 1) // 3
+
+    last = [q for q in regular if quarter_number(regular[-1]) - quarter_number(q) <= 4]
     steps = list(zip(last, last[1:], strict=False))
     selling = sum(
         1
         for a, b in steps
-        if a.promoter_pct is not None
+        if quarter_number(b) == quarter_number(a) + 1
+        and a.promoter_pct is not None
         and b.promoter_pct is not None
         and b.promoter_pct < a.promoter_pct - Decimal("0.01")
     )
@@ -223,13 +229,17 @@ def flags(t: Trend) -> list[str]:
             f"{pledge:.1f}% of the promoters' shares are {latest.pledge_basis}: above "
             f"{PLEDGE_FLAG_PCT:.0f}%."
         )
-    if t.pledge_change is not None and t.pledge_change >= PLEDGE_SHARP_RISE_PCT:
-        out.append(
-            f"Pledge up {t.pledge_change:.1f} points of the promoters' holding in a year "
-            f"({t.pledge_change_basis})."
+    if t.pledge_change is not None and t.pledge_change >= PLEDGE_RISING_PCT:
+        measure = (
+            "Pledged shares"
+            if t.pledge_change_basis == "pledged"
+            else "Pledged or otherwise encumbered shares"
         )
-    elif t.pledge_change is not None and t.pledge_change >= PLEDGE_RISING_PCT:
-        out.append(f"Pledge rising: up {t.pledge_change:.1f} points in a year.")
+        change = "up sharply" if t.pledge_change >= PLEDGE_SHARP_RISE_PCT else "up"
+        out.append(
+            f"{measure} {change} {t.pledge_change:.1f} percentage points "
+            "of the promoters' holding in a year."
+        )
     if t.selling_quarters >= SELLING_QUARTERS:
         out.append(f"Promoters' holding fell in {t.selling_quarters} of the last 4 quarters.")
     if t.institution_change is not None and t.institution_change <= INSTITUTIONS_DOWN_PCT:

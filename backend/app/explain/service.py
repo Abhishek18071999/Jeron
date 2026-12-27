@@ -167,6 +167,11 @@ def _fundamentals(session: Session, symbol: str, day: date) -> FundInputs | None
     s = found.score
     newest = found.quarters[-1] if found.quarters else None
     filed = max((q.disseminated_at for q in found.quarters), default=None)
+    facts = dict(s.facts)
+    if newest and not newest.financial and found.health.cash_flow:
+        year = found.health.cash_flow[0]
+        if year.profit is not None and year.profit > 0:
+            facts["cash_conversion"] = year.operating_cash_flow / year.profit
     return FundInputs(
         score=s.score,
         quality=s.quality,
@@ -175,7 +180,7 @@ def _fundamentals(session: Session, symbol: str, day: date) -> FundInputs | None
         version=s.version,
         newest_quarter=newest.period_end if newest else None,
         filed=filed.date() if filed else None,
-        facts=dict(s.facts),
+        facts=facts,
         notes=list(s.notes),
     )
 
