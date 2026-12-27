@@ -1,9 +1,14 @@
+import { Universe } from "@/components/universe";
+import type { Candidate } from "@/lib/universe";
+import { getJson } from "@/lib/api";
 import { GrowthScreen } from "@/components/growth-screen";
 import Link from "next/link";
 
 import { Page, PageHeader } from "@/components/ui";
 
 const PAGES = [
+  { href:"/research?growth=market", title:"Market discovery",
+    text:"Screen every stock in the latest India scan for growth, peer comparisons and accounting warnings." },
   {
     href: "/research?growth=1",
     title: "Long-term discovery",
@@ -58,6 +63,14 @@ const PAGES = [
 
 export default async function Research({ searchParams }: { searchParams: Promise<{ growth?: string }> }) {
   const { growth } = await searchParams;
+  if (growth === "market") {
+    const report = await getJson<{day:string; rows:Candidate[]}>("/research/discovery");
+    return <Page>
+      <PageHeader title="Market discovery" subtitle="India · latest scan universe · alphabetical order" />
+      {report.ok ? <Universe key={report.data.day} {...report.data} /> : <p>{report.error}</p>}
+      <Link href="/research" className="underline">All research</Link>
+    </Page>;
+  }
   if (growth && /^[1-9][0-9]{0,5}$/.test(growth)) return <Page>
     <PageHeader title="Long-term discovery" subtitle="Watchlist order · six stocks per page · check dates before comparing." />
     <GrowthScreen page={Number(growth)} />
