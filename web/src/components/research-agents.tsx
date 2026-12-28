@@ -32,7 +32,8 @@ export function ResearchAgents({ symbol }: { symbol: string }) {
         }
         current = reply.data;
         setPanel(current);
-        if (role && current.reports.find(r => r.role === role)?.message) break;
+        const completed = current.reports.find(r => r.role === role);
+        if (completed?.message || completed?.result?.status === "failed") break;
       } while (selection === "all" && !stop.current);
     } catch {
       setError("Request interrupted. Refresh evidence to check for a saved result before retrying.");
@@ -58,14 +59,14 @@ export function ResearchAgents({ symbol }: { symbol: string }) {
         <span role="status" className="text-muted">{busy ? busy + "…" : ""}</span>
       </div>
       <p className="text-xs text-muted">Preview is free. Running sends the displayed stock facts to the configured model.
-        The reviewer also receives accepted analyses. Up to five model requests per batch, subject to Jeron’s shared limits.
-        No holdings, journal notes or local files are included.</p>
+        The reviewer also receives accepted analyses. Up to five model generations per batch. Provider retries are possible.
+        No holdings, journal notes or local files are included. Charges are estimates. A zero rate may still incur provider fees.</p>
       {error && <Notice tone="bad">{error}</Notice>}
       {panel && <>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
           <span>Price date {panel.as_of ?? "unknown"}</span>
           <span>{panel.writer.model ?? "Evidence only"}</span>
-          <span>Monthly usage US${Number(panel.writer.budget_spent_usd).toFixed(2)} / US${Number(panel.writer.budget_cap_usd).toFixed(2)}</span>
+          <span>Estimated monthly usage US${Number(panel.writer.budget_spent_usd).toFixed(2)} / US${Number(panel.writer.budget_cap_usd).toFixed(2)}</span>
         </div>
         {panel.stale && <Notice tone="warn">Prices are stale. Check the dates before interpreting the reports.</Notice>}
         {panel.writer.note && <p>{panel.writer.note}</p>}
@@ -93,7 +94,7 @@ export function ResearchAgents({ symbol }: { symbol: string }) {
               </details>
             </div>)}
             {result && <p className="text-xs text-muted">Saved {result.created_at.slice(0,10)} · {result.model}
-              {result.cost_usd != null && " · original cost US$" + Number(result.cost_usd).toFixed(4)}</p>}
+              {result.cost_usd != null && " · estimated cost US$" + Number(result.cost_usd).toFixed(4)}</p>}
             {!!r.facts.length && <details className="text-xs">
               <summary className="cursor-pointer text-muted">All evidence ({r.facts.length})</summary>
               {r.facts.map(f=><p key={f.id} className="mt-2 break-words">
