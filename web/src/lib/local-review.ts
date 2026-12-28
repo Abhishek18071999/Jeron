@@ -29,7 +29,7 @@ export function reconcile(text: string, positions: Position[]) {
   });
 }
 
-export function benchmark(text: string, points: Point[], split: string) {
+function readCloses(text: string) {
   const levels = new Map<string,number>();
   for (const [day,value] of pairs(text,"date,close")) {
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day)) ||
@@ -38,6 +38,25 @@ export function benchmark(text: string, points: Point[], split: string) {
       throw Error("Use unique ISO dates and positive closing levels.");
     levels.set(day,Number(value));
   }
+  return levels;
+}
+
+export function priceCheck(text:string, candles:{time:string; close:string}[]) {
+  const levels=readCloses(text);
+  const common=candles.filter(c => levels.has(c.time));
+  if (!common.length) throw Error("No common trading dates.");
+  const gaps=common.flatMap(c=>{
+    const external=levels.get(c.time)!;
+    const local=Number(c.close);
+    if(!Number.isFinite(local)||local<=0)throw Error("Invalid local price on "+c.time);
+    const pct=100*(local-external)/external;
+    return Math.abs(pct)>0.5+1e-9 ? [{day:c.time,local,external,pct}] : [];
+  });
+  return {compared:common.length,onlyFile:levels.size-common.length,onlyChart:candles.length-common.length,gaps};
+}
+
+export function benchmark(text: string, points: Point[], split: string) {
+  const levels=readCloses(text);
   points.forEach((p,i) => {
     if (!levels.has(p.date)) throw Error("Missing benchmark close for " + p.date);
     if (!(p.equity>0) || !Number.isFinite(p.equity) || (i && points[i-1].date>=p.date))

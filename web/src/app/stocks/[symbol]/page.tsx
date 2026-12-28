@@ -19,6 +19,7 @@ import {
 
 import { signClass } from "../../backtests/format";
 import { Commitments } from "@/components/commitments";
+import { LocalReview } from "@/components/local-review";
 import { CompanyReview } from "@/components/company-review";
 import { BriefCard } from "./brief";
 import { type Level, type Marker, PriceChart } from "./chart";
@@ -128,6 +129,8 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
 
       <Card title="Price (split/bonus-adjusted)">
         <PriceChart candles={s.candles} levels={levels} markers={markers} />
+        <LocalReview key={s.symbol} mode="prices" ticker={s.symbol}
+          candles={s.candles.map(({time,close})=>({time,close}))} />
         <p className="mt-2 text-xs text-muted">
           Blue: EMA 50, purple: EMA 200; volume along the bottom. Arrows: signals (grey: research only); dots: my
           buys and sells. The lower line is the stock against the Nifty 500, 100 where the range starts: above

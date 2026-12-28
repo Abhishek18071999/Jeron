@@ -22,3 +22,4 @@ the latest balance sheet up to 400 days old. Rising inventory or current trade
 receivables exceeding trailing sales growth by at least 20 percentage points is a
 review flag. It can change discovery warning counts. It is neither a fraud finding
 nor a change to trading scores. The cutoff is exploratory.
+Stock charts also accept local date,close files with comparable INR split and bonus adjustments. Values differing by more than 0.5% of the file close are listed. Check symbol identity and adjustment conventions manually.
