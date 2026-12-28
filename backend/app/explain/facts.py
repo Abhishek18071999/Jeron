@@ -114,6 +114,7 @@ class FundInputs:
     filed: date | None
     facts: dict[str, float | None]
     notes: Sequence[str] = ()
+    warnings: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -545,6 +546,18 @@ def build_brief(i: StockInputs) -> Brief:
                     fu.filed,
                     stance,
                     shown,
+                )
+            )
+        for warning in fu.warnings:
+            note(
+                f.add(
+                    "fundamentals",
+                    "Accounting review",
+                    warning,
+                    Kind.CALCULATED,
+                    FILINGS,
+                    fu.filed,
+                    Stance.AGAINST,
                 )
             )
         unknowns += list(fu.notes)

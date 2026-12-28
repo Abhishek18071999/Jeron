@@ -9,11 +9,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.data import store
 from app.data.nse_lists import NIFTY_500
 from app.db import get_session
+from app.explain.agents import ROLES, Agent, add_ownership, panel
 from app.explain.facts import Brief, Fact
 from app.explain.narrate import MAX_QUESTION_CHARS, PROMPT_VERSION
 from app.explain.performance import performance, window_start
@@ -26,6 +29,7 @@ from app.explain.service import (
     sector_industry,
 )
 from app.explain.writers import make_writer
+from app.markets import Market
 from app.models import Explanation
 from app.news.job import budget
 from app.settings_store import effective_settings
@@ -294,3 +298,68 @@ def stock_narrate(symbol: str, body: NarrateIn, session: SessionDep) -> Narratio
         raise HTTPException(409, str(exc)) from exc
     session.commit()
     return narration_out(row)
+
+
+class AgentRequest(BaseModel):
+    role: Agent
+
+
+class AgentReport(BaseModel):
+    role: Agent
+    title: str
+    task: str
+    facts: list[FactOut]
+    result: NarrationOut | None
+    message: str | None
+    fresh: bool
+
+
+class PanelOut(BaseModel):
+    symbol: str
+    as_of: date | None
+    stale: bool
+    writer: WriterOut
+    reports: list[AgentReport]
+
+
+def _panel(session: Session, symbol: str, role: Agent | None) -> PanelOut:
+    if get_settings().market != Market.IN:
+        raise HTTPException(404, "India only")
+    if role is not None and not session.scalar(text("SELECT pg_try_advisory_xact_lock(736409811)")):
+        raise HTTPException(409, "Another research request is active. Try again when it finishes.")
+    b = add_ownership(session, _brief(session, symbol))
+    results = panel(session, b, make_writer(effective_settings(session)), role)
+    session.flush()
+    output = PanelOut(
+        symbol=b.symbol,
+        as_of=b.as_of,
+        stale=b.stale,
+        writer=_writer(session),
+        reports=[
+            AgentReport(
+                role=r.role,
+                title=ROLES[r.role].title,
+                task=ROLES[r.role].question,
+                facts=[_fact(f) for f in r.brief.facts],
+                result=narration_out(r.result) if r.result is not None else None,
+                message=r.message,
+                fresh=r.fresh,
+            )
+            for r in results
+        ],
+    )
+    if role is not None:
+        session.commit()
+    return output
+
+
+@router.get("/stocks/{symbol}/research-agents")
+def agent_preview(symbol: str, session: SessionDep) -> PanelOut:
+    """Evidence and exact-match prior reviews. Never calls an external model."""
+    return _panel(session, symbol, None)
+
+
+@router.post("/stocks/{symbol}/research-agents")
+def agent_run(symbol: str, body: AgentRequest, session: SessionDep) -> PanelOut:
+    """One explicit agent request, billed through the existing narration limits."""
+    return _panel(session, symbol, body.role)
