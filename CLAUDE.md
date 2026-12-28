@@ -536,3 +536,4 @@ taxes. CAGR uses elapsed calendar days divided by 365.25, unlike session-based r
 headers, ISO dates and positive daily Nifty 500 total-return levels. Verify the index
 identity and source yourself. Missing sessions fail the comparison. The archived
 quality-trend run predates the corrected filings and is unsuitable for ranking.
+India scan-wide research is documented in docs/decisions/0025-market-discovery.md. Test with tests/test_discovery.py and tests/test_discovery_db.py.

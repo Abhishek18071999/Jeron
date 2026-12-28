@@ -584,6 +584,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       <DecisionStrip d={d} p={p} mood={mood} live={live} />
       <MoodBanner mood={mood} />
       <nav aria-label="Research shortcuts" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <Link className="underline" href="/research?growth=market">Market discovery</Link>
         <Link className="underline" href="/research?growth=1">Long-term discovery</Link>
         <Link className="underline" href="/portfolio">Allocation and stress</Link>
         <Link className="underline" href="/journal">Execution review</Link>
