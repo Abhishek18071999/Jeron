@@ -182,6 +182,7 @@ def _fundamentals(session: Session, symbol: str, day: date) -> FundInputs | None
         filed=filed.date() if filed else None,
         facts=facts,
         notes=list(s.notes),
+        warnings=tuple(found.health.warnings),
     )
 
 
@@ -310,6 +311,9 @@ def narrate(
     writer: Writer | None,
     *,
     now: datetime | None = None,
+    version: str = PROMPT_VERSION,
+    instruction: str = "",
+    context: str = "",
 ) -> Explanation:
     """Ask the model to word `brief`, check the reply, store it either way. Without a
     question, a narration of the same day that passed is returned instead of a new one."""
@@ -345,13 +349,16 @@ def narrate(
         as_of=brief.as_of,
         question=question,
         model=writer.name,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=version,
         facts=facts,
         points=[],
         problems=[],
     )
     try:
-        reply, used = writer.write(SYSTEM_PROMPT, user_prompt(brief, question))
+        reply, used = writer.write(
+            SYSTEM_PROMPT + ("\n" + instruction if instruction else ""),
+            user_prompt(brief, question) + context,
+        )
     except Exception as exc:  # the provider's error, told to the owner, never retried here
         row.status = "failed"
         row.problems = [api_error_message(exc)[:300]]

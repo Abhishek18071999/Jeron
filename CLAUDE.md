@@ -538,3 +538,5 @@ identity and source yourself. Missing sessions fail the comparison. The archived
 quality-trend run predates the corrected filings and is unsuitable for ranking.
 India scan-wide research is documented in docs/decisions/0025-market-discovery.md. Test with tests/test_discovery.py and tests/test_discovery_db.py.
 See docs/decisions/0026-local-research.md for local review files and docs/backtests/multiples-india.md for the offline cohort study.
+
+India stock research agents and verification limits are in docs/decisions/0027-research-agents.md.

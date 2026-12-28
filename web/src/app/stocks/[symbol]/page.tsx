@@ -21,6 +21,7 @@ import { signClass } from "../../backtests/format";
 import { Commitments } from "@/components/commitments";
 import { LocalReview } from "@/components/local-review";
 import { CompanyReview } from "@/components/company-review";
+import { ResearchAgents } from "@/components/research-agents";
 import { BriefCard } from "./brief";
 import { type Level, type Marker, PriceChart } from "./chart";
 import { DealsPanel } from "./deals";
@@ -211,7 +212,10 @@ export default async function StockPage({ params }: { params: Promise<{ symbol: 
       )}
 
       {explain.ok ? (
-        <BriefCard view={explain.data} />
+        <>
+          <ResearchAgents key={s.symbol} symbol={s.symbol} />
+          <BriefCard view={explain.data} />
+        </>
       ) : (
         <Card title="Explain this stock">
           <p className="text-sm text-muted">{explain.error}</p>
