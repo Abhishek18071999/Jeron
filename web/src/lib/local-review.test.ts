@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { benchmark, excerpts, reconcile } from "./local-review.ts";
+import { benchmark, excerpts, priceCheck, reconcile } from "./local-review.ts";
 
 test("broker lots combine, mismatches retain both sides",()=>{
  const diff=reconcile("symbol,quantity\na,3\nB,5",[{ticker:"A",shares:1},{ticker:"A",shares:2},{ticker:"C",shares:7}]);
@@ -21,4 +21,13 @@ test("source lines retain negations and are bounded",()=>{
  assert.match(found[3].items[0].text,/No material/);
  assert.equal(found[0].count,19);
  assert.equal(found[0].items.length,15);
+});
+
+test("independent prices report non-overlap and strictly above tolerance",()=>{
+  const rows=["100.50","98","90"].map((close,i)=>({time:"2025-01-0"+(i+1),close}));
+  const csv="date,close\n2025-01-01,100\n2025-01-02,100\n2025-01-04,90";
+  const result=priceCheck(csv,rows);
+  assert.deepEqual([result.compared,result.onlyFile,result.onlyChart],[2,1,1]);
+  assert.deepEqual(result.gaps.map(r=>r.pct),[-2]);
+  assert.throws(()=>priceCheck(csv,[]));
 });
