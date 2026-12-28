@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.fundamentals.score import Quarter, ttm, units_mismatch
+from app.fundamentals.working_capital import review
 
 BALANCE_STALE_DAYS = 400
 CASH_FLOW_YEARS = 3
@@ -134,8 +135,7 @@ def health(quarters: Sequence[Quarter], as_of: date, price: float | None) -> Hea
             "Operating cash flow was under half the profit in the latest financial year: "
             "profit that isn't turning into cash."
         )
-    out.notes.append(
-        "Promoter holding and pledges need the shareholding-pattern filings, and valuation "
-        "against the sector needs point-in-time sectors: neither is loaded yet."
-    )
+    notes, warnings = review(quarters, as_of)
+    out.notes.extend(notes)
+    out.warnings.extend(warnings)
     return out

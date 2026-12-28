@@ -1,3 +1,4 @@
+import { LocalReview } from "@/components/local-review";
 import { Allocation } from "@/components/assumptions";
 import { SectorShock } from "@/components/sector-shock";
 import Link from "next/link";
@@ -92,6 +93,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {p.account && <Guardrails a={p.account} />}
       {equity.ok && equity.data.points.length > 1 && <EquityCard c={equity.data} />}
 
+      <LocalReview mode="positions" positions={holdings.map(({ticker,shares}) => ({ticker,shares}))} />
       {t.positions === 0 ? (
         <Card>
           <EmptyState>

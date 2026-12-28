@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node prepare-pdf.mjs",
+    "prebuild": "node prepare-pdf.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -13,6 +15,7 @@
   "dependencies": {
     "lightweight-charts": "^5.2.1",
     "next": "^16.4.2",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

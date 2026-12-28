@@ -1,7 +1,7 @@
 """Quarterly results in the database: the filings listed in NSE's Financial Results CSVs,
 downloaded from NSE's archive and stored point in time.
 
-Only stocks that could be traded are loaded by default (median daily turnover of ₹5
+Only stocks that could be traded are loaded by default (median daily turnover of â‚¹5
 crore in some year, the universe's liquidity floor), one filing per company and quarter:
 consolidated when the company files one, else standalone. Downloaded XBRL files are
 kept under the data folder, so a stopped run carries on where it stopped.
@@ -373,6 +373,10 @@ def quarter_of(row: FinancialResult) -> Quarter:
         debt=_debt(row.balance),
         cash=_fact(row.balance, "CashAndCashEquivalents"),
         ocf_ytd=_ocf(row),
+        current_assets=_fact(row.balance, "CurrentAssets"),
+        current_liabilities=_fact(row.balance, "CurrentLiabilities"),
+        receivables=_fact(row.balance, "TradeReceivablesCurrent"),
+        inventory=_fact(row.balance, "Inventories"),
     )
 
 

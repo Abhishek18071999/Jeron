@@ -1,3 +1,4 @@
+import { LocalReview } from "@/components/local-review";
 import { Robustness } from "@/components/trade-review";
 import Link from "next/link";
 
@@ -429,6 +430,7 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
         </p>
       </section>
 
+      <LocalReview mode="benchmark" points={equity.map(({date,equity})=>({date,equity}))} split={summary.periods.holdout[0]} />
       <Robustness trades={sortedTrades} points={equity} split={summary.periods.holdout[0]} />
       <EvidenceSection summary={summary} />
 
