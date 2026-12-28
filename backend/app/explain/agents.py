@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from app.explain.facts import Brief, Fact, Kind
 from app.explain.narrate import fact_json
 from app.explain.service import NarrationRefusedError, narrate
-from app.explain.writers import Writer
+from app.explain.writers import ChatWriter, Writer
 from app.models import Explanation
+from app.news.gemini import GeminiLabeller
 from app.shareholding.job import stock_trend
 from app.signals.build import IST
 
@@ -150,6 +151,8 @@ def cached(
 def panel(
     session: Session, b: Brief, writer: Writer | None, requested: Agent | None
 ) -> list[Report]:
+    if isinstance(writer, ChatWriter) and isinstance(writer.labeller, GeminiLabeller):
+        writer.labeller.interactive = True
     reports: list[Report] = []
     approved: dict[str, list[dict[str, object]]] = {}
     for role, mandate in ROLES.items():
