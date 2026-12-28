@@ -17,8 +17,8 @@ The cross-check receives accepted analyses and their public evidence. It must ci
 original facts from two or more specialist scopes. All roles share a model, so the
 review is a second pass rather than independent corroboration.
 
-Each POST requests at most one generation. The provider transport can retry transient
-errors. A transaction lock prevents concurrent panel calls. The existing daily
+Each POST requests at most one generation. Interactive Gemini requests stop after one transport attempt.
+Other providers can retry transient errors. A transaction lock prevents concurrent panel calls. The existing daily
 explanation limit and shared estimated monthly spend apply before each generation.
 Zero or missing model rates do not guarantee free usage. Provider billing is authoritative.
 

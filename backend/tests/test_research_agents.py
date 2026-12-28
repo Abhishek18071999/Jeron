@@ -67,3 +67,27 @@ def test_ownership_uses_india_cutoff_and_distinguishes_encumbrances(monkeypatch)
     assert len(owned.facts) == 2 and owned.facts[1].value == "10.00%"
     assert "encumbered" in owned.facts[1].label
     assert owned.facts[0].as_of == b.as_of
+
+
+def test_interactive_gemini_stops_after_one_timeout():
+    import httpx
+    import pytest
+
+    from app.explain.agents import panel
+    from app.explain.writers import ChatWriter
+    from app.news.deepseek import LabellerError
+    from app.news.gemini import GeminiLabeller
+
+    calls = []
+
+    def timeout(request):
+        calls.append(request)
+        raise httpx.ReadTimeout("simulated timeout")
+
+    with httpx.Client(transport=httpx.MockTransport(timeout)) as client:
+        lab = GeminiLabeller("fake", client=client, sleep=lambda _: pytest.fail("unexpected retry"))
+        writer = ChatWriter(lab)
+        panel(None, replace(sample_brief(), facts=[]), writer, None)
+        with pytest.raises(LabellerError, match="simulated timeout"):
+            writer.write("system", "user")
+        assert len(calls) == 1

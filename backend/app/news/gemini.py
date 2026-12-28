@@ -76,6 +76,8 @@ class GeminiLabeller(DeepSeekLabeller):
         self._lock = threading.Lock()
         # Switched off again only if the model refuses the setting.
         self.low_reasoning = True
+        # Each interactive stock panel gets its own client. Batch news retains retries.
+        self.interactive = False
 
     def _body(self, system: str, user: str) -> dict[str, Any]:
         body: dict[str, Any] = {
@@ -117,7 +119,7 @@ class GeminiLabeller(DeepSeekLabeller):
                 response = self.client.post(self.url, json=body, headers=headers)
             except httpx.TransportError as exc:
                 failed += 1
-                if failed >= RETRIES:
+                if self.interactive or failed >= RETRIES:
                     raise LabellerError(f"Gemini could not be reached: {exc}") from exc
                 self.sleep(self.pause * 2**failed)
                 continue
@@ -131,12 +133,12 @@ class GeminiLabeller(DeepSeekLabeller):
                         f"tomorrow. ({_error_text(self.provider, response)})"
                     )
                 limited += 1
-                if limited > RATE_LIMIT_RETRIES:
+                if self.interactive or limited > RATE_LIMIT_RETRIES:
                     raise LabellerError(_error_text(self.provider, response))
                 self.sleep((retry_delay(response.text) or self.spacing or self.pause) + 1)
                 continue
             failed += 1
-            if response.status_code not in RETRY_STATUSES or failed >= RETRIES:
+            if self.interactive or response.status_code not in RETRY_STATUSES or failed >= RETRIES:
                 raise LabellerError(_error_text(self.provider, response))
             self.sleep(self.pause * 2**failed)
 
@@ -145,7 +147,11 @@ class GeminiLabeller(DeepSeekLabeller):
             return self._send(body)
         except LabellerError as exc:
             text = str(exc).lower()
-            if "reasoning_effort" not in body or not ("reasoning" in text or "thinking" in text):
+            if (
+                self.interactive
+                or "reasoning_effort" not in body
+                or not ("reasoning" in text or "thinking" in text)
+            ):
                 raise
             self.low_reasoning = False
             return self._send({k: v for k, v in body.items() if k != "reasoning_effort"})
