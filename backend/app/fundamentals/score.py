@@ -53,6 +53,10 @@ class Quarter:
     debt: float | None = None  # current plus non-current borrowings
     cash: float | None = None  # cash and cash equivalents
     ocf_ytd: float | None = None
+    current_assets: float | None = None
+    current_liabilities: float | None = None
+    receivables: float | None = None
+    inventory: float | None = None
 
 
 def units_mismatch(q: Quarter) -> bool:

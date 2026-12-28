@@ -1,3 +1,4 @@
+import { LocalReview } from "@/components/local-review";
 import { Universe } from "@/components/universe";
 import type { Candidate } from "@/lib/universe";
 import { getJson } from "@/lib/api";
@@ -81,6 +82,7 @@ export default async function Research({ searchParams }: { searchParams: Promise
         title="Research"
         subtitle="The evidence behind every signal: how stocks are found, tested and checked."
       />
+      <LocalReview mode="documents" />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PAGES.map((p) => (
           <li key={p.href}>
